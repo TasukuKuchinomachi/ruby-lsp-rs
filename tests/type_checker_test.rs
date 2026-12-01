@@ -81,7 +81,7 @@ fn registers_watchers_for_signatures() {
         }),
     );
     let mut registration_ids = Vec::new();
-    while registration_ids.len() < 4 {
+    while registration_ids.len() < 5 {
         if let Message::Request(request) = server.wait_for_message(|message| matches!(message, Message::Request(_)))
             && request.method == "client/registerCapability"
         {
@@ -90,4 +90,5 @@ fn registers_watchers_for_signatures() {
     }
     assert!(registration_ids.contains(&"rbs-watcher".to_string()));
     assert!(registration_ids.contains(&"steepfile-watcher".to_string()));
+    assert!(registration_ids.contains(&"rbs-collection-watcher".to_string()));
 }

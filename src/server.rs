@@ -50,6 +50,7 @@ pub struct Server {
     shutdown_requested: bool,
     initialized: bool,
     type_checker_events: Receiver<TypeCheckEvent>,
+    signature_load_failure: Option<String>,
 }
 
 impl Server {
@@ -71,6 +72,7 @@ impl Server {
             shutdown_requested: false,
             initialized: false,
             type_checker_events: crossbeam_channel::never(),
+            signature_load_failure: None,
         }
     }
 
@@ -374,6 +376,11 @@ impl Server {
                 "pattern": "{Steepfile,rbs_collection.lock.yaml}",
             });
             self.register_watched_files(steepfile_pattern, "steepfile-watcher");
+            let collection_pattern = json!({
+                "baseUri": self.global_state.workspace_uri,
+                "pattern": "**/.rbs_meta.yaml",
+            });
+            self.register_watched_files(collection_pattern, "rbs-collection-watcher");
         }
 
         self.process_indexing_configuration(&options["initializationOptions"]["indexing"]);
@@ -384,7 +391,18 @@ impl Server {
         }
         for error in environment_errors {
             self.outgoing.log_message(&error, message_type::WARNING);
+            self.show_ruby_environment_problem(&error, message_type::WARNING);
         }
+    }
+
+    fn show_ruby_environment_problem(&self, problem: &str, message_type: u8) {
+        self.outgoing.show_message(
+            &format!(
+                "Ruby LSP RS could not set up the Ruby environment of the project, so gems and type signatures may not load: {}. Restart the server after fixing it.",
+                problem.trim_end().trim_end_matches('.')
+            ),
+            message_type,
+        );
     }
 
     fn detect_ruby_environment(&self, workspace_path: &Path, ruby_command: &Value) -> RubyEnvironment {
@@ -404,10 +422,9 @@ impl Server {
         match RubyEnvironment::detect(workspace_path, &command) {
             Ok(environment) => environment,
             Err(error) => {
-                self.outgoing.log_message(
-                    &format!("Failed to detect the Ruby environment: {error}"),
-                    message_type::ERROR,
-                );
+                let problem = format!("Failed to detect the Ruby environment: {error}");
+                self.outgoing.log_message(&problem, message_type::ERROR);
+                self.show_ruby_environment_problem(&problem, message_type::ERROR);
                 RubyEnvironment::default()
             }
         }
@@ -628,6 +645,7 @@ impl Server {
             }
             TypeCheckEvent::Loaded { message } => {
                 self.global_state.type_checking.status = ServiceStatus::Loaded;
+                self.signature_load_failure = None;
                 self.end_progress(TYPE_CHECKER_PROGRESS_TOKEN);
                 self.outgoing.log(&message);
                 self.refresh_type_information();
@@ -639,11 +657,28 @@ impl Server {
                     &format!("Failed to load the RBS signatures: {message}"),
                     message_type::ERROR,
                 );
+                self.show_signature_load_failure(message);
                 self.refresh_type_information();
             }
             TypeCheckEvent::SignaturesChanged => self.refresh_type_information(),
             TypeCheckEvent::Log { message, message_type } => self.outgoing.log_message(&message, message_type),
         }
+    }
+
+    // Why not show every failure: while `rbs collection install` writes the collection, each
+    // reload fails on another gem, and one notification per failure would pile up.
+    fn show_signature_load_failure(&mut self, message: String) {
+        if self.signature_load_failure.is_some() {
+            self.signature_load_failure = Some(message);
+            return;
+        }
+        self.outgoing.show_message(
+            &format!(
+                "Ruby LSP RS failed to load the RBS signatures, so type hints and type checking are off: {message}. The signatures are reloaded when the files they come from change."
+            ),
+            message_type::ERROR,
+        );
+        self.signature_load_failure = Some(message);
     }
 
     fn refresh_type_information(&mut self) {
@@ -889,7 +924,7 @@ impl Server {
                 continue;
             }
             if type_checking::is_signature_related_file(Path::new(&file_path)) {
-                if !is_open || type_checking::is_project_configuration_file(Path::new(&file_path)) {
+                if !is_open || type_checking::requires_signature_rebuild(Path::new(&file_path)) {
                     self.global_state
                         .type_checking
                         .notify_file_changed_on_disk(Path::new(&file_path));

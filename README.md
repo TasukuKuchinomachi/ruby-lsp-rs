@@ -29,6 +29,18 @@ rbs は上の「必要なもの」の順で決めた gem に合わせます。rb
 
 `Steepfile` は Ruby を実行せずに読みます。決まった書き方（`target`、`check`、`signature`、`ignore`、`library`、`repo_path`、`collection_config`、`configure_code_diagnostics`、`group` など）以外の `Steepfile` は読めず、読み込みのエラーとしてログに出します。
 
+### 型の読み直しと通知
+
+次のファイルが変わると、サーバーを再起動しなくても RBS を読み直します。
+
+- `Steepfile`
+- `rbs_collection.lock.yaml`
+- `.rbs_meta.yaml`。`rbs collection install` が gem ごとに書くファイルなので、collection を入れ直すと読み直します
+
+RBS を読み込めなかったときは、ログに加えて `window/showMessage` で通知します。`rbs collection install` の途中では gem ごとに読み込みが失敗するので、通知は読み込みに成功するまで 1 回だけ出します。
+
+対象プロジェクトの Ruby を起動できなかったときや `Bundler.setup` に失敗したときも通知します。Ruby の version が `Gemfile` と合わないときや、gem が入っていないときがこれにあたります。Ruby の環境は起動したときに 1 回だけ調べるので、直したあとはサーバーの再起動が要ります。
+
 ## インストール
 
 ```sh
