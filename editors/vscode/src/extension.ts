@@ -20,6 +20,7 @@ import { notifyConflictingExtensions } from "./conflictingExtensions";
 import { toggleInlayHints, toggleTypeHintKind } from "./inlayHints";
 import { detectRubyCommand } from "./rubyCommand";
 import { resolveServerExecutable } from "./serverExecutable";
+import { showStatusMenu } from "./statusMenu";
 import { ServerStatusBar } from "./statusBar";
 
 let languageClient: LanguageClient | undefined;
@@ -36,6 +37,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   context.subscriptions.push(
     vscode.commands.registerCommand("rubyLspRs.restartServer", () => restartServer(context)),
     vscode.commands.registerCommand("rubyLspRs.showOutput", () => outputChannel.show(true)),
+    vscode.commands.registerCommand("rubyLspRs.showMenu", showStatusMenu),
     vscode.commands.registerCommand("rubyLspRs.toggleInlayHints", toggleInlayHints),
     vscode.commands.registerCommand("rubyLspRs.toggleTypeHintKind", toggleTypeHintKind),
     vscode.workspace.onDidChangeConfiguration((event) => handleConfigurationChange(event, context)),

@@ -18,7 +18,7 @@ export class ServerStatusBar implements vscode.Disposable {
   constructor() {
     this.statusBarItem = vscode.window.createStatusBarItem("rubyLspRs.status", vscode.StatusBarAlignment.Left);
     this.statusBarItem.name = "Ruby LSP RS";
-    this.statusBarItem.command = "rubyLspRs.toggleInlayHints";
+    this.statusBarItem.command = "rubyLspRs.showMenu";
     this.render();
     this.statusBarItem.show();
   }
@@ -43,12 +43,13 @@ export class ServerStatusBar implements vscode.Disposable {
       tooltip.appendMarkdown("\n\n");
       tooltip.appendText(this.detail);
     }
-    tooltip.appendMarkdown(`\n\nInlay hints for Ruby: \`${inlayHintsEnabled}\` (click to toggle)`);
+    tooltip.appendMarkdown(`\n\nInlay hints for Ruby: \`${inlayHintsEnabled}\``);
     tooltip.appendMarkdown(
       "\n\n---\n\n" +
         "[$(debug-restart) Restart Server](command:rubyLspRs.restartServer) · " +
         "[$(output) Show Output](command:rubyLspRs.showOutput) · " +
-        "[$(list-selection) Type Hint Kinds](command:rubyLspRs.toggleTypeHintKind)",
+        "[$(list-selection) Type Hint Kinds](command:rubyLspRs.toggleTypeHintKind)" +
+        "\n\nClick to open the menu.",
     );
     this.statusBarItem.tooltip = tooltip;
   }
