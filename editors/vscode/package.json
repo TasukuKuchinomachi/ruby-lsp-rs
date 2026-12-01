@@ -39,6 +39,11 @@
         "category": "Ruby LSP RS"
       },
       {
+        "command": "rubyLspRs.showMenu",
+        "title": "Show Menu",
+        "category": "Ruby LSP RS"
+      },
+      {
         "command": "rubyLspRs.toggleInlayHints",
         "title": "Toggle Inlay Hints",
         "category": "Ruby LSP RS"
