@@ -73,6 +73,12 @@ RBS ファイルの中での移動は Steep の language server と同じです�
 | `Ruby LSP RS: Toggle Inlay Hints` | inlay hint 全体を切り替える |
 | `Ruby LSP RS: Toggle Type Hint Kinds` | 表示する型 hint の種類を選ぶ |
 
+## Ruby の環境が変わったとき
+
+ワークスペース直下の `.ruby-version`、`.tool-versions`、`mise.toml`、`.mise.toml`、`Gemfile.lock` が変わると、`Restart Server` ボタン付きの通知を出します。サーバーは Ruby の環境を起動したときに 1 回だけ調べるので、Ruby の version を上げたあとや `bundle install` で `Gemfile.lock` が変わったあとは、ボタンを押して再起動してください。続けて書き換えられたファイルは、1 秒待ってから 1 つの通知にまとめます。
+
+`rbs collection install` で RBS を入れ直したときは、サーバーが自動で読み直すので再起動は要りません。
+
 ## 開発
 
 `editors/vscode` を VS Code で開き、「Run Extension (debug server)」で起動すると `target/debug/ruby-lsp-rs` を使う Extension Development Host が立ち上がります。

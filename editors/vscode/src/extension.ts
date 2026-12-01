@@ -19,6 +19,7 @@ import {
 import { notifyConflictingExtensions } from "./conflictingExtensions";
 import { toggleInlayHints, toggleTypeHintKind } from "./inlayHints";
 import { detectRubyCommand } from "./rubyCommand";
+import { watchRubyEnvironmentFiles } from "./rubyEnvironmentWatcher";
 import { resolveServerExecutable } from "./serverExecutable";
 import { ServerStatusBar } from "./statusBar";
 
@@ -41,8 +42,31 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.workspace.onDidChangeConfiguration((event) => handleConfigurationChange(event, context)),
   );
 
+  const workspacePath = workspaceDirectory();
+  if (workspacePath !== undefined) {
+    context.subscriptions.push(
+      watchRubyEnvironmentFiles(workspacePath, (changedFileNames) =>
+        offerRestartForRubyEnvironmentChange(changedFileNames, context),
+      ),
+    );
+  }
+
   void notifyConflictingExtensions(context);
   await startServer(context);
+}
+
+async function offerRestartForRubyEnvironmentChange(
+  changedFileNames: string[],
+  context: vscode.ExtensionContext,
+): Promise<void> {
+  const restartAction = "Restart Server";
+  const selectedAction = await vscode.window.showInformationMessage(
+    `Ruby LSP RS: ${changedFileNames.join(", ")} changed. Restart the server to load the Ruby environment again.`,
+    restartAction,
+  );
+  if (selectedAction === restartAction) {
+    await restartServer(context);
+  }
 }
 
 export async function deactivate(): Promise<void> {
