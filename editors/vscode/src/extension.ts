@@ -18,6 +18,7 @@ import {
 } from "./configuration";
 import { notifyConflictingExtensions } from "./conflictingExtensions";
 import { toggleInlayHints, toggleTypeHintKind } from "./inlayHints";
+import { copyQualifiedName } from "./qualifiedName";
 import { detectRubyCommand } from "./rubyCommand";
 import { watchRubyEnvironmentFiles } from "./rubyEnvironmentWatcher";
 import { resolveServerExecutable } from "./serverExecutable";
@@ -41,6 +42,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.commands.registerCommand("rubyLspRs.showMenu", showStatusMenu),
     vscode.commands.registerCommand("rubyLspRs.toggleInlayHints", toggleInlayHints),
     vscode.commands.registerCommand("rubyLspRs.toggleTypeHintKind", toggleTypeHintKind),
+    vscode.commands.registerCommand("rubyLspRs.copyQualifiedName", () => copyQualifiedName(languageClient)),
     vscode.workspace.onDidChangeConfiguration((event) => handleConfigurationChange(event, context)),
   );
 

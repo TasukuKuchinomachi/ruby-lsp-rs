@@ -24,6 +24,7 @@ pub mod inlay_hints;
 pub mod on_type_formatting;
 pub mod prepare_rename;
 pub mod prepare_type_hierarchy;
+pub mod qualified_name;
 pub mod range_formatting;
 pub mod references;
 pub mod rename;
@@ -210,6 +211,7 @@ pub fn handler_for(method: &str) -> Option<RequestHandler> {
         "typeHierarchy/subtypes" => type_hierarchy_subtypes::handle,
         "workspace/symbol" => workspace_symbol::handle,
         "rubyLsp/textDocument/showSyntaxTree" => show_syntax_tree::handle,
+        "rubyLspRs/textDocument/qualifiedName" => qualified_name::handle,
         "rubyLsp/workspace/dependencies" => workspace_dependencies::handle,
         "rubyLsp/workspace/addons" => workspace_addons::handle,
         "rubyLsp/composeBundle" => compose_bundle::handle,
