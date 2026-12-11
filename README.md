@@ -44,7 +44,7 @@ RBS を読み込めなかったときは、ログに加えて `window/showMessag
 ## インストール
 
 ```sh
-cargo install --locked --git https://github.com/TasukuKuchinomachi/ruby-lsp-rs --tag v0.2.1 ruby-lsp-rs steep
+cargo install --locked --git https://github.com/TasukuKuchinomachi/ruby-lsp-rs --tag v0.3.0 ruby-lsp-rs steep
 ```
 
 `ruby-lsp-rs`（language server）と `ruby-type-check`（CLI）が入ります。リリースの tag は `v<バージョン>` です。
