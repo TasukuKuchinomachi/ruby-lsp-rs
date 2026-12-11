@@ -217,7 +217,7 @@ impl TypeCheckingState {
 
     pub fn notify_file_changed_on_disk(&self, file_path: &Path) {
         let Some(client) = &self.client else { return };
-        if is_project_configuration_file(file_path) {
+        if requires_signature_rebuild(file_path) {
             client.send(Command::ProjectConfigurationChanged);
         } else if is_checked_file(file_path) {
             client.send(Command::RevertToDisk {
@@ -304,7 +304,7 @@ fn is_checked_file(path: &Path) -> bool {
         .is_some_and(|extension| extension == "rb" || extension == "rbs")
 }
 
-pub fn is_project_configuration_file(path: &Path) -> bool {
+fn is_project_configuration_file(path: &Path) -> bool {
     let file_name = path.file_name().and_then(|name| name.to_str()).unwrap_or_default();
     matches!(
         file_name,
@@ -312,8 +312,17 @@ pub fn is_project_configuration_file(path: &Path) -> bool {
     )
 }
 
+fn is_collection_metadata_file(path: &Path) -> bool {
+    path.file_name()
+        .is_some_and(|name| name == rbs_definition::collection::METADATA_FILENAME)
+}
+
+pub fn requires_signature_rebuild(path: &Path) -> bool {
+    is_project_configuration_file(path) || is_collection_metadata_file(path)
+}
+
 pub fn is_signature_related_file(path: &Path) -> bool {
-    is_project_configuration_file(path) || path.extension().is_some_and(|extension| extension == "rbs")
+    requires_signature_rebuild(path) || path.extension().is_some_and(|extension| extension == "rbs")
 }
 
 pub fn install_panic_hook() {

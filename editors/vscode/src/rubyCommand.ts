@@ -38,6 +38,10 @@ const versionManagers: VersionManager[] = [
   },
 ];
 
+export const rubyVersionFileNames = [
+  ...new Set(versionManagers.flatMap((versionManager) => versionManager.markerFiles)),
+];
+
 export interface DetectedRubyCommand {
   command: string[];
   reason: string;

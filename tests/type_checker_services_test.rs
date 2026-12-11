@@ -30,6 +30,12 @@ fn position(line: u32, character: u32) -> Value {
 }
 
 fn start_server_in(workspace_path: &Path, initialization_options: Value) -> TypeCheckedServer {
+    let server = initialize_server_in(workspace_path, initialization_options);
+    server.wait_for_signatures_and_indexing();
+    server
+}
+
+fn initialize_server_in(workspace_path: &Path, initialization_options: Value) -> TypeCheckedServer {
     let (server_connection, client) = Connection::memory();
     let options = ServerOptions {
         test_mode: true,
@@ -57,7 +63,6 @@ fn start_server_in(workspace_path: &Path, initialization_options: Value) -> Type
         }),
     );
     server.notify("initialized", json!({}));
-    server.wait_for_signatures_and_indexing();
     server
 }
 
@@ -92,6 +97,21 @@ impl TypeCheckedServer {
                 if text.starts_with(prefix) {
                     return text.to_string();
                 }
+            }
+        }
+    }
+
+    fn wait_for_shown_message(&self) -> String {
+        loop {
+            let message = self
+                .client
+                .receiver
+                .recv_timeout(RESPONSE_TIMEOUT)
+                .expect("No message received from server");
+            if let Message::Notification(notification) = message
+                && notification.method == "window/showMessage"
+            {
+                return notification.params["message"].as_str().unwrap_or_default().to_string();
             }
         }
     }
@@ -453,6 +473,65 @@ fn rebuilds_the_service_when_the_steepfile_changes() {
         .map(|diagnostic| diagnostic["code"].clone())
         .collect();
     assert_eq!(codes, vec![json!("Ruby::NoMethod")]);
+    let _ = std::fs::remove_dir_all(workspace);
+}
+
+const COLLECTION_GEM_METADATA: &str = "\
+name: greeter
+version: '1.0'
+source:
+  type: git
+  name: ruby/gem_rbs_collection
+  revision: 0123456789abcdef0123456789abcdef01234567
+  remote: https://github.com/ruby/gem_rbs_collection.git
+  repo_dir: gems
+";
+
+fn write_collection_lockfile(workspace: &Path) {
+    std::fs::write(workspace.join("rbs_collection.yaml"), "path: .gem_rbs_collection\n").unwrap();
+    std::fs::write(
+        workspace.join("rbs_collection.lock.yaml"),
+        "\
+path: .gem_rbs_collection
+gems:
+- name: greeter
+  version: '1.0'
+  source:
+    type: git
+    name: ruby/gem_rbs_collection
+    revision: 0123456789abcdef0123456789abcdef01234567
+    remote: https://github.com/ruby/gem_rbs_collection.git
+    repo_dir: gems
+",
+    )
+    .unwrap();
+}
+
+fn install_collection_gem(workspace: &Path) {
+    let gem_directory = workspace.join(".gem_rbs_collection/greeter/1.0");
+    std::fs::create_dir_all(&gem_directory).unwrap();
+    std::fs::write(gem_directory.join("greeter.rbs"), "class Greeter\nend\n").unwrap();
+    std::fs::write(gem_directory.join(".rbs_meta.yaml"), COLLECTION_GEM_METADATA).unwrap();
+}
+
+#[test]
+fn reloads_signatures_when_the_rbs_collection_is_installed() {
+    let workspace = temporary_workspace("collection");
+    write_collection_lockfile(&workspace);
+    let server = initialize_server_in(&workspace, json!({}));
+    let shown_message = server.wait_for_shown_message();
+    assert!(
+        shown_message.contains("failed to load the RBS signatures")
+            && shown_message.contains("run `rbs collection install`"),
+        "{shown_message}"
+    );
+
+    install_collection_gem(&workspace);
+    server.notify(
+        "workspace/didChangeWatchedFiles",
+        json!({ "changes": [{ "uri": server.uri(".gem_rbs_collection/greeter/1.0/.rbs_meta.yaml"), "type": 1 }] }),
+    );
+    server.wait_for_log("Loaded the signatures");
     let _ = std::fs::remove_dir_all(workspace);
 }
 
