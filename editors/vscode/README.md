@@ -72,6 +72,7 @@ RBS ファイルの中での移動は Steep の language server と同じです�
 | `Ruby LSP RS: Show Output` | サーバーのログを表示する |
 | `Ruby LSP RS: Toggle Inlay Hints` | inlay hint 全体を切り替える |
 | `Ruby LSP RS: Toggle Type Hint Kinds` | 表示する型 hint の種類を選ぶ |
+| `Ruby LSP RS: Copy Qualified Name` | カーソルを囲む class、module、method の名前を `Hoge::Fuga#hello` の形でクリップボードにコピーする |
 
 ## 開発
 

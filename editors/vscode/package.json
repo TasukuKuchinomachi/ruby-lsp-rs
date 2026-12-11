@@ -47,8 +47,21 @@
         "command": "rubyLspRs.toggleTypeHintKind",
         "title": "Toggle Type Hint Kinds",
         "category": "Ruby LSP RS"
+      },
+      {
+        "command": "rubyLspRs.copyQualifiedName",
+        "title": "Copy Qualified Name",
+        "category": "Ruby LSP RS"
       }
     ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "rubyLspRs.copyQualifiedName",
+          "when": "editorLangId == ruby"
+        }
+      ]
+    },
     "configuration": {
       "title": "Ruby LSP RS",
       "properties": {
