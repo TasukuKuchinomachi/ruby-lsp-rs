@@ -18,7 +18,7 @@ pub fn goto_of(service: &TypeCheckService) -> TargetLookup<'_> {
         service,
         query_finder: QueryFinder {
             service,
-            steep_version: service.steep_version(),
+            steep_version: service.steep_version,
         },
     }
 }
