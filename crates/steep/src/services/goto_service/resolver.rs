@@ -11,8 +11,11 @@ use crate::{
     index::{rbs_index::MethodDeclaration, source_index::IndexedNode},
     method_name::MethodName,
     services::goto_service::{
-        GotoError, GotoLocation, GotoService, Query, QueryName, QuerySource, unique_queries,
+        Goto,
+        location::{GotoError, GotoLocation, is_same_place},
+        query::{Query, QueryFinder, QueryName, QuerySource, unique_queries},
     },
+    services::type_check_service::TypeCheckService,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,12 +28,13 @@ const RBS: &[LocationSource] = &[LocationSource::Rbs];
 const RUBY: &[LocationSource] = &[LocationSource::Ruby];
 const RUBY_AND_RBS: &[LocationSource] = &[LocationSource::Ruby, LocationSource::Rbs];
 
-pub struct GotoResolver<'goto> {
-    pub goto: &'goto GotoService<'goto>,
+pub struct GotoResolver<'service> {
+    pub service: &'service TypeCheckService,
+    pub query_finder: QueryFinder<'service>,
 }
 
-impl GotoResolver<'_> {
-    pub fn definition(&self, path: &Path, position: usize) -> Result<Vec<GotoLocation>, GotoError> {
+impl Goto for GotoResolver<'_> {
+    fn definition(&self, path: &Path, position: usize) -> Result<Vec<GotoLocation>, GotoError> {
         let locations = self
             .queries(path, position)?
             .iter()
@@ -47,11 +51,7 @@ impl GotoResolver<'_> {
         Ok(self.unique_by_place(locations))
     }
 
-    pub fn implementation(
-        &self,
-        path: &Path,
-        position: usize,
-    ) -> Result<Vec<GotoLocation>, GotoError> {
+    fn implementation(&self, path: &Path, position: usize) -> Result<Vec<GotoLocation>, GotoError> {
         let locations = self
             .queries(path, position)?
             .iter()
@@ -65,14 +65,14 @@ impl GotoResolver<'_> {
         Ok(self.unique_by_place(locations))
     }
 
-    pub fn type_definition(
+    fn type_definition(
         &self,
         path: &Path,
         position: usize,
     ) -> Result<Vec<GotoLocation>, GotoError> {
         // Steep fails to answer any kind of jump when it cannot find the symbol.
         self.queries(path, position)?;
-        let service = &self.goto.service;
+        let service = &self.service;
         let is_ruby = service.project.target_for_source_path(path).is_some()
             || service
                 .project
@@ -80,7 +80,7 @@ impl GotoResolver<'_> {
                 .is_some();
         let is_inline_type_name = service.inline_type_name_at(path, position).is_some();
         let node_type = (is_ruby && !is_inline_type_name)
-            .then(|| self.goto.service.type_check_at(path, position))
+            .then(|| self.service.type_check_at(path, position))
             .flatten()
             .and_then(|checked| {
                 let nodes = checked.source.find_nodes(position)?;
@@ -94,25 +94,25 @@ impl GotoResolver<'_> {
         Ok(self.unique_by_place(locations))
     }
 
-    pub fn query_definition(&self, name: &QueryName) -> Vec<GotoLocation> {
-        self.unique_by_place(match name {
+    fn query_definition(&self, name: &QueryName) -> Result<Vec<GotoLocation>, GotoError> {
+        Ok(self.unique_by_place(match name {
             QueryName::TypeName(name) => self.name_locations(name, RUBY_AND_RBS),
             QueryName::Method(name) => self.method_locations(name, RUBY_AND_RBS),
-        })
+        }))
     }
+}
 
+impl GotoResolver<'_> {
     fn queries(&self, path: &Path, position: usize) -> Result<Vec<Query>, GotoError> {
         Ok(unique_queries(last_names(
-            self.goto.query_at(path, position)?,
+            self.query_finder.queries_at(path, position)?,
         )))
     }
 
-    // Why not compare the buffers as GotoService does: each target loads its own copy of the
-    // same signature file, and a target that loads it as a library names it by its absolute path.
     fn unique_by_place(&self, locations: Vec<GotoLocation>) -> Vec<GotoLocation> {
-        let is_same_place = |left: &GotoLocation, right: &GotoLocation| match (left, right) {
+        let is_same_location = |left: &GotoLocation, right: &GotoLocation| match (left, right) {
             (GotoLocation::Rbs(left), GotoLocation::Rbs(right)) => {
-                self.goto.is_same_place(left, right)
+                is_same_place(&self.service.project, left, right)
             }
             (
                 GotoLocation::Ruby { path, range },
@@ -127,7 +127,7 @@ impl GotoResolver<'_> {
         for location in locations {
             if !unique
                 .iter()
-                .any(|existing| is_same_place(existing, &location))
+                .any(|existing| is_same_location(existing, &location))
             {
                 unique.push(location);
             }
@@ -174,8 +174,7 @@ impl GotoResolver<'_> {
     }
 
     fn name_locations_in_rbs(&self, name: &TypeName) -> Vec<GotoLocation> {
-        self.goto
-            .service
+        self.service
             .signature_services
             .values()
             .filter_map(|service| service.latest_signatures())
@@ -199,8 +198,7 @@ impl GotoResolver<'_> {
     }
 
     fn method_locations_in_rbs(&self, name: &MethodName) -> Vec<GotoLocation> {
-        self.goto
-            .service
+        self.service
             .signature_services
             .values()
             .filter_map(|service| service.latest_signatures())
@@ -212,8 +210,7 @@ impl GotoResolver<'_> {
     }
 
     fn name_locations_in_ruby(&self, name: &TypeName) -> Vec<GotoLocation> {
-        self.goto
-            .service
+        self.service
             .source_files
             .iter()
             .filter_map(|(path, file)| {
@@ -233,8 +230,7 @@ impl GotoResolver<'_> {
     }
 
     fn method_locations_in_ruby(&self, name: &MethodName) -> Vec<GotoLocation> {
-        self.goto
-            .service
+        self.service
             .source_files
             .iter()
             .filter_map(|(path, file)| {

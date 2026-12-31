@@ -7,14 +7,14 @@ use rbs_definition::location::Location;
 use services_dump::{Json, Project, query_positions, rbs_location, ruby_range};
 use steep::{
     ruby::node::Buffer,
-    services::goto_service::{GotoError, GotoLocation, GotoService},
+    services::goto_service::{GotoError, GotoLocation, goto_of},
 };
 
 // Why not print the name of the buffer: Steep 2.2 answers with URIs, so a file that a target
 // loads as a library and another target checks has one name.
 fn signature_location(project: &Project, location: &Location) -> Json {
     let service = &project.service;
-    if !GotoService::new(service).looks_up_every_file() {
+    if !service.steep_version().answers_goto_with_uris() {
         return rbs_location(Some(location));
     }
     let absolute_path = service.project.absolute_path(Path::new(location.name()));
@@ -78,7 +78,7 @@ fn main() -> ExitCode {
             }
         },
         |project, path, text, dump| {
-            let goto = GotoService::new(&project.service);
+            let goto = goto_of(&project.service);
             for query in query_positions(text) {
                 let results = [
                     ("definition", goto.definition(path, query.position)),

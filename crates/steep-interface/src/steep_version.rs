@@ -54,6 +54,30 @@ impl SteepVersion {
         ))
     }
 
+    pub fn goes_to_method_from_call_with_numbered_block(self) -> bool {
+        self >= SteepVersion::Version2_1_0
+    }
+
+    pub fn skips_goto_in_files_of_no_target(self) -> bool {
+        self >= SteepVersion::Version2_1_0
+    }
+
+    pub fn looks_up_goto_in_every_file(self) -> bool {
+        self >= SteepVersion::Version2_2_0
+    }
+
+    pub fn answers_goto_without_symbol(self) -> bool {
+        self >= SteepVersion::Version2_2_0
+    }
+
+    pub fn answers_goto_with_uris(self) -> bool {
+        self >= SteepVersion::Version2_2_0
+    }
+
+    pub fn goes_to_singleton_method_from_module_function(self) -> bool {
+        self >= SteepVersion::Version2_2_0
+    }
+
     pub fn supported_names() -> String {
         SteepVersion::ALL
             .iter()

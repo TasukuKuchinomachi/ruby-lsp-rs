@@ -1,6 +1,5 @@
 pub mod completion_provider;
 pub mod content_change;
-mod goto_resolver;
 pub mod goto_service;
 pub mod hover_provider;
 pub mod library_files;
