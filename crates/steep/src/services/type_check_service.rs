@@ -602,7 +602,7 @@ pub fn check_project(
             let text = fs::read_to_string(project.absolute_path(path))
                 .map_err(|error| format!("{}: {error}", path.display()))?;
             match &worker.checker {
-                Some(checker) => checker.builder.restart_fresh_variable_count(),
+                Some(checker) => checker.builder.forget_checked_file(),
                 None => reset_fresh_variable_count(),
             }
             Ok(
@@ -719,6 +719,7 @@ struct CachedChecker {
 
 pub struct TypeCheckService {
     pub project: Project,
+    pub steep_version: SteepVersion,
     pub enabled_checks: EnabledChecks,
     pub signature_services: IndexMap<String, SignatureService>,
     pub source_files: IndexMap<PathBuf, SourceFile>,
@@ -748,6 +749,7 @@ impl TypeCheckService {
         }
         Ok(TypeCheckService {
             project,
+            steep_version,
             enabled_checks,
             signature_services,
             source_files: IndexMap::default(),
@@ -813,15 +815,6 @@ impl TypeCheckService {
 
     pub fn is_source_file(&self, path: &Path) -> bool {
         self.source_files.contains_key(path) || self.source_target(path).is_some()
-    }
-
-    pub fn steep_version(&self) -> SteepVersion {
-        self.signature_services
-            .values()
-            .next()
-            .and_then(|service| service.latest_signatures())
-            .map(|signatures| signatures.steep_version)
-            .unwrap_or_default()
     }
 
     pub fn signature_file_targets(&self, path: &Path) -> Vec<String> {
