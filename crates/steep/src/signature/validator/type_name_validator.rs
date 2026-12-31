@@ -123,6 +123,9 @@ fn collect_type_names(declaration: &Declaration, names: &mut IndexSet<TypeName>)
         }
         Declaration::Interface(interface) => &interface.name,
         Declaration::TypeAlias(alias) => &alias.name,
+        // Why not collect the aliases of inline RBS: the sources of Ruby files give Steep only the
+        // names of their classes and modules.
+        Declaration::ClassAlias(alias) if alias.declared_in_ruby => return,
         Declaration::ClassAlias(alias) => &alias.new_name,
         Declaration::Constant(_) | Declaration::Global(_) => return,
     };
