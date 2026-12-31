@@ -246,27 +246,29 @@ impl Block {
 }
 
 impl TypeParameter {
-    pub fn substitute(&self, substitution: &Substitution) -> TypeParameter {
+    pub fn substitute(
+        &self,
+        substitution: &Substitution,
+        rbs_version: RbsVersion,
+    ) -> TypeParameter {
+        let substitute = |type_: &Type| {
+            if rbs_version.substitutes_variables_as_type_parameter_bounds() {
+                type_.substitute(substitution)
+            } else {
+                type_.map_type(&mut |child| child.substitute(substitution))
+            }
+        };
         TypeParameter {
-            upper_bound: self
-                .upper_bound
-                .as_ref()
-                .map(|type_| type_.substitute(substitution)),
-            lower_bound: self
-                .lower_bound
-                .as_ref()
-                .map(|type_| type_.substitute(substitution)),
-            default_type: self
-                .default_type
-                .as_ref()
-                .map(|type_| type_.substitute(substitution)),
+            upper_bound: self.upper_bound.as_ref().map(substitute),
+            lower_bound: self.lower_bound.as_ref().map(substitute),
+            default_type: self.default_type.as_ref().map(substitute),
             ..self.clone()
         }
     }
 }
 
 impl MethodType {
-    pub fn substitute(&self, substitution: &Substitution) -> MethodType {
+    pub fn substitute(&self, substitution: &Substitution, rbs_version: RbsVersion) -> MethodType {
         let bound: Vec<String> = self
             .type_parameters
             .iter()
@@ -277,7 +279,7 @@ impl MethodType {
             type_parameters: self
                 .type_parameters
                 .iter()
-                .map(|parameter| parameter.substitute(&substitution))
+                .map(|parameter| parameter.substitute(&substitution, rbs_version))
                 .collect(),
             type_: self.type_.substitute(&substitution),
             block: self

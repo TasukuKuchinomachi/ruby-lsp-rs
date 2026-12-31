@@ -13,15 +13,15 @@ Rust で書いた Ruby の language server です。[Shopify Ruby LSP](https://g
 ## 必要なもの
 
 - Rust（stable）
-- rbs 4.1.x から 4.3.x までの gem。core と stdlib の RBS はこの gem から読み込みます。`RBS_GEM_DIRECTORY` で指定したディレクトリがあればそれを使い、無ければ対象プロジェクトの `Gemfile.lock` にあるバージョンを、それも無ければ対応しているうちで最も新しいバージョンを、対象プロジェクトの Ruby の gem のディレクトリから探します
+- rbs 4.1.x から 4.4.x までの gem。core と stdlib の RBS はこの gem から読み込みます。`RBS_GEM_DIRECTORY` で指定したディレクトリがあればそれを使い、無ければ対象プロジェクトの `Gemfile.lock` にあるバージョンを、それも無ければ対応しているうちで最も新しいバージョンを、対象プロジェクトの Ruby の gem のディレクトリから探します
 - `Steepfile`（無いときは `check "."` と `signature "sig"` の 1 つの target として扱います）、`sig/`、`rbs_collection.lock.yaml`（あれば読み込みます）
 
 ## 対応している Steep・rbs
 
 | Steep | rbs |
 | --- | --- |
-| 2.0.0 | 4.1.x から 4.3.x |
-| 2.1.0 | 4.2.x から 4.3.x |
+| 2.0.0 | 4.1.x から 4.4.x |
+| 2.1.0 | 4.2.x から 4.4.x |
 
 どの Steep に合わせるかは、対象プロジェクトの `Gemfile.lock` にある steep のバージョンで決まります。`Gemfile.lock` に steep が無いときは、gem のディレクトリにある最も新しい steep に、それも無いときは Steep 2.1.0 に合わせます。対応していないバージョンのときは警告を出して Steep 2.1.0 に合わせます。
 
@@ -29,6 +29,7 @@ rbs は上の「必要なもの」の順で決めた gem に合わせます。rb
 
 - rbs 4.2 から、型引数の名前を変えてクラスやモジュールを開き直したときに、superclass の型引数、module の self type、型引数の上限も新しい名前に合わせます
 - rbs 4.3 から、module の self type に `singleton(C)` を書けます。self type から受け継いだメソッドの `instance` と `class` は、self type のクラスに置き換えます
+- rbs 4.4 から、解決できない型名を、同じ名前のトップレベルの型があっても報告します
 
 Steep 2.1.0 は rbs 4.2 以上を必要とするので、Steep 2.1.0 と rbs 4.1.x の組み合わせはエラーにします。CI で Steep・rbs の実物の gem と比べて確かめているのは、Steep 2.1.0 と rbs 4.2.0、Steep 2.0.0 と rbs 4.2.0、Steep 2.0.0 と rbs 4.1.3 の組み合わせです。
 

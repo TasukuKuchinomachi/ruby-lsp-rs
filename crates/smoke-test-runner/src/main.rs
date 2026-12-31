@@ -84,7 +84,7 @@ Options:
                          with --steep-version=VERSION
     --rbs-version=VERSION
                          Compare with Steep using the rbs gem of VERSION, a release of 4.1.x to
-                         4.3.x (4.2.0 by default); ruby-type-check runs with --rbs-version=VERSION.
+                         4.4.x (4.2.0 by default); ruby-type-check runs with --rbs-version=VERSION.
                          Steep 2.1.0 requires rbs 4.2 or later
     TEST                 Run only the tests named TEST, as `steep/hello`, `e2e/NAME`, `strict/NAME` or `hello`
 ";

@@ -4,15 +4,17 @@ use std::{fmt, fs, path::Path};
 pub enum RbsVersion {
     Version4_1,
     Version4_2,
-    #[default]
     Version4_3,
+    #[default]
+    Version4_4,
 }
 
 impl RbsVersion {
-    pub const ALL: [RbsVersion; 3] = [
+    pub const ALL: [RbsVersion; 4] = [
         RbsVersion::Version4_1,
         RbsVersion::Version4_2,
         RbsVersion::Version4_3,
+        RbsVersion::Version4_4,
     ];
 
     pub fn of_release(release: &str) -> Option<RbsVersion> {
@@ -27,6 +29,7 @@ impl RbsVersion {
             RbsVersion::Version4_1 => [4, 1],
             RbsVersion::Version4_2 => [4, 2],
             RbsVersion::Version4_3 => [4, 3],
+            RbsVersion::Version4_4 => [4, 4],
         }
     }
 
@@ -35,6 +38,7 @@ impl RbsVersion {
             RbsVersion::Version4_1 => "4.1",
             RbsVersion::Version4_2 => "4.2",
             RbsVersion::Version4_3 => "4.3",
+            RbsVersion::Version4_4 => "4.4",
         }
     }
 
@@ -92,6 +96,22 @@ impl RbsVersion {
 
     pub fn skips_variance_without_type_parameters(self) -> bool {
         self >= RbsVersion::Version4_3
+    }
+
+    pub fn rejects_unresolved_type_names(self) -> bool {
+        self >= RbsVersion::Version4_4
+    }
+
+    pub fn substitutes_variables_as_type_parameter_bounds(self) -> bool {
+        self >= RbsVersion::Version4_4
+    }
+
+    pub fn keeps_singleton_new_of_class(self) -> bool {
+        self >= RbsVersion::Version4_4
+    }
+
+    pub fn allows_instance_variable_of_module_included_twice(self) -> bool {
+        self >= RbsVersion::Version4_4
     }
 
     pub fn supported_names() -> String {
@@ -154,11 +174,11 @@ mod tests {
             Some(RbsVersion::Version4_2)
         );
         assert_eq!(
-            RbsVersion::of_release("4.3.0"),
-            Some(RbsVersion::Version4_3)
+            RbsVersion::of_release("4.4.1"),
+            Some(RbsVersion::Version4_4)
         );
         assert_eq!(RbsVersion::of_release("4.0.3"), None);
-        assert_eq!(RbsVersion::of_release("4.4.0"), None);
+        assert_eq!(RbsVersion::of_release("4.5.0"), None);
         assert_eq!(RbsVersion::of_release("4.2.0.pre.1"), None);
         assert_eq!(RbsVersion::of_release("4.2"), None);
     }

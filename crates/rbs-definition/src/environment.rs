@@ -693,7 +693,7 @@ pub fn rename_type_parameters(
         .zip(new_names)
         .map(|(parameter, new_name)| TypeParameter {
             name: new_name.clone(),
-            ..parameter.substitute(&substitution)
+            ..parameter.substitute(&substitution, rbs_version)
         })
         .collect()
 }

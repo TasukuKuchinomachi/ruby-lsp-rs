@@ -5,6 +5,7 @@ module ComposedTypeApplicationFixture
   module B[Y]
     include A[Array[Y]]
     def b: [Z < A[Y]] (Z) -> Y
+    def c: [Z < Y] (Z) -> Y
   end
   module C[X, Y]
     include B[Hash[X, Y]]

@@ -39,14 +39,14 @@ Description:
     The diagnostics are the same as those of the Steep version in the
     Gemfile.lock, or, without it, of the newest Steep in the first gem directory
     that has one (Steep 2.1.0 when none is found), with that rbs gem.
-    ruby-type-check supports Steep 2.0.0 and 2.1.0, and rbs 4.1.x to 4.3.x.
+    ruby-type-check supports Steep 2.0.0 and 2.1.0, and rbs 4.1.x to 4.4.x.
     Steep 2.1.0 requires rbs 4.2 or later.
 
 Options:
         --with-expectations[=PATH]   Type check with expectations saved in PATH (or steep_expectations.yml)
         --save-expectations[=PATH]   Save expectations with current type check result to PATH (or steep_expectations.yml)
         --steep-version=VERSION      Report the diagnostics of Steep VERSION (2.0.0 or 2.1.0)
-        --rbs-version=VERSION        Load the rbs gem of VERSION (4.1.x to 4.3.x, as 4.3.0)
+        --rbs-version=VERSION        Load the rbs gem of VERSION (4.1.x to 4.4.x, as 4.4.1)
         --ruby=PATH                  Find Steep and the rbs gem only in the gem directories of the ruby executable PATH
         --jobs=N                     Type check with N threads (the number of CPUs by default)
         --strict                     Enable every strict check except hidden-steep-diagnostics

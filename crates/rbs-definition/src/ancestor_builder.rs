@@ -294,13 +294,17 @@ impl AncestorBuilder {
         self.one_ancestors_cache
     }
 
+    fn is_resolved(&self, name: &TypeName) -> bool {
+        name.is_absolute() || !self.environment.rbs_version.rejects_unresolved_type_names()
+    }
+
     fn super_class_name(&self, primary: &ClassOrModuleDeclaration) -> Result<TypeName, RbsError> {
         let super_name = match primary.super_class() {
             Some(super_class) => super_class.name.clone(),
             None => object_name(),
         };
         let normalized = self.environment.normalize_module_name(&super_name);
-        if !self.environment.is_module_name(&normalized) {
+        if !self.is_resolved(&super_name) || !self.environment.is_module_name(&normalized) {
             return Err(RbsError::NoSuperclassFound {
                 type_name: super_name,
                 location: primary.location().cloned(),
@@ -401,7 +405,7 @@ impl AncestorBuilder {
                             }
                             TypeNameKind::Alias => false,
                         };
-                        if !found {
+                        if !found || !self.is_resolved(&name) {
                             return Err(RbsError::NoSelfTypeFound {
                                 type_name: name,
                                 location,
