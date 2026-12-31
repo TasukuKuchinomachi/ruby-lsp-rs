@@ -250,7 +250,7 @@ fn blank(text: &str) -> String {
 // of this one.
 fn follows_other_keyword(preceding: &str) -> bool {
     let line = preceding.rsplit('\n').next().unwrap_or_default().trim_end();
-    ["<", "=", "include", "extend", "prepend"]
+    ["<", "=", "class", "module", "include", "extend", "prepend"]
         .iter()
         .any(|keyword| line.ends_with(keyword))
 }
@@ -1261,6 +1261,10 @@ mod tests {
             (
                 "class A < singleton(B)[Integer]\nend\nclass\n",
                 "a.rbs:1:10...1:19: Syntax error: expected one of class/module/constant name, token=`singleton` (kSINGLETON)",
+            ),
+            (
+                "class singleton(B)[Integer]\nend\n",
+                "a.rbs:1:6...1:15: Syntax error: expected one of class/module/constant name, token=`singleton` (kSINGLETON)",
             ),
             (
                 "class A < singleton(B)\nend\n",
