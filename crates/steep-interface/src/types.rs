@@ -396,26 +396,6 @@ impl Type {
             .any(|name| is_fresh_variable_name(name))
     }
 
-    pub fn equals_type_in_another_order(&self) -> bool {
-        match self {
-            Type::Union(_) | Type::Record(_) => true,
-            Type::Proc {
-                block, self_type, ..
-            } => {
-                let block_self_type = block.as_ref().and_then(|block| block.self_type.as_ref());
-                self.each_child()
-                    .into_iter()
-                    .chain(self_type.as_deref())
-                    .chain(block_self_type)
-                    .any(Type::equals_type_in_another_order)
-            }
-            _ => self
-                .each_child()
-                .into_iter()
-                .any(Type::equals_type_in_another_order),
-        }
-    }
-
     pub fn depends_on_context(&self) -> bool {
         match self {
             Type::Var(_) | Type::SelfType | Type::Instance | Type::Class => true,
