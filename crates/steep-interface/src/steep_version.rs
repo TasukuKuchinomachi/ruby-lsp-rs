@@ -105,7 +105,7 @@ impl SteepVersion {
         self >= SteepVersion::Version2_2_0
     }
 
-    pub fn checks_refined_types_of_pure_calls(self) -> bool {
+    pub fn prefers_narrower_return_types_of_pure_calls(self) -> bool {
         self >= SteepVersion::Version2_2_0
     }
 

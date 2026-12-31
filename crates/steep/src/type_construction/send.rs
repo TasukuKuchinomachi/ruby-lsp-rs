@@ -430,7 +430,9 @@ impl<'checker> TypeConstruction<'checker> {
                     match pure {
                         Some(pure) => {
                             let keeps_refined_type = |type_: &Type| {
-                                !self.steep_version().checks_refined_types_of_pure_calls()
+                                !self
+                                    .steep_version()
+                                    .prefers_narrower_return_types_of_pure_calls()
                                     || matches!(call.return_type, Type::Any)
                                     || constr.no_subtyping(&call.return_type, type_).is_some()
                             };
