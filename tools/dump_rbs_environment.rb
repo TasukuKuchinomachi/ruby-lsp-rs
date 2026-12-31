@@ -1,5 +1,5 @@
 rbs_version_argument = ARGV.find { |argument| argument.start_with?("--rbs-version=") }
-rbs_version = rbs_version_argument ? ARGV.delete(rbs_version_argument).delete_prefix("--rbs-version=") : "4.2.0"
+rbs_version = rbs_version_argument ? ARGV.delete(rbs_version_argument).delete_prefix("--rbs-version=") : "4.4.1"
 gem "rbs", rbs_version
 require "rbs"
 
@@ -9,6 +9,13 @@ end
 
 def arguments(args)
   args.empty? ? "" : "[#{args.join(", ")}]"
+end
+
+def module_self(self_type)
+  case self_type.class.name.split("::").last
+  when "SingletonSelf" then self_type.to_s
+  else "#{self_type.name}#{arguments(self_type.args)}"
+  end
 end
 
 def annotations(annotations)
@@ -28,7 +35,7 @@ def dump_declaration(declaration, depth)
     dump_members(declaration.members, depth + 1)
     puts "#{indent}end"
   when RBS::AST::Declarations::Module
-    self_types = declaration.self_types.empty? ? "" : " : #{declaration.self_types.map { |self_type| "#{self_type.name}#{arguments(self_type.args)}" }.join(", ")}"
+    self_types = declaration.self_types.empty? ? "" : " : #{declaration.self_types.map { |self_type| module_self(self_type) }.join(", ")}"
     puts "#{indent}#{annotations(declaration.annotations)}module #{declaration.name}#{type_parameters(declaration.type_params)}#{self_types}"
     dump_members(declaration.members, depth + 1)
     puts "#{indent}end"

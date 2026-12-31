@@ -2,7 +2,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use rbs_definition::{
-    ast::{ClassOrModule, Member, Namespace, TypeName},
+    ast::{ClassOrModule, Member, ModuleSelf, Namespace, TypeName, TypeNameKind},
     collections::IndexMap,
     definition_builder::Definition,
 };
@@ -11,6 +11,7 @@ use steep_interface::{
         Block, Function, KeywordParams, MethodType, Params, PositionalKind, PositionalParam,
         TypeParam,
     },
+    steep_version::SteepVersion,
     substitution::Substitution,
     types::{Type, fresh_variable_name},
 };
@@ -856,6 +857,12 @@ impl<'checker> TypeConstruction<'checker> {
         definition: Option<Arc<Definition>>,
     ) -> TypeConstruction<'checker> {
         let annotations = self.annotations_for(Some(node), &self.nesting());
+        let (instance_type, class_type) = self.method_instance_and_class_types(self_type.as_ref());
+        let method_constr = self.with_context(Context {
+            instance_type: instance_type.clone(),
+            class_type: class_type.clone(),
+            ..self.context.clone()
+        });
         let definition_method = definition
             .as_ref()
             .and_then(|definition| definition.methods.get(method_name).cloned());
@@ -897,8 +904,8 @@ impl<'checker> TypeConstruction<'checker> {
         if let (Some(annotation_return_type), Some(method_type)) =
             (&annotations.return_type, &method_type)
         {
-            let result =
-                self.check_relation(annotation_return_type, &method_type.type_.return_type);
+            let result = method_constr
+                .check_relation(annotation_return_type, &method_type.type_.return_type);
             if result.is_failure() {
                 self.add_error(diagnostics::method_return_type_annotation_mismatch(
                     node,
@@ -978,7 +985,7 @@ impl<'checker> TypeConstruction<'checker> {
         for (name, annotated) in &annotations.var_types {
             if let Some(original) = type_env.get(name)
                 && let Some(param) = method_params.params.get(&Some(name.clone()))
-                && let Some(result) = self.no_subtyping(&original, annotated)
+                && let Some(result) = method_constr.no_subtyping(&original, annotated)
             {
                 self.add_error(diagnostics::incompatible_annotation(
                     param.node(),
@@ -1005,11 +1012,15 @@ impl<'checker> TypeConstruction<'checker> {
                 singleton: true,
                 method_name: method_name.to_string(),
             },
-            Some(_) => CallContext::Method {
+            Some(Type::NameInstance { .. } | Type::Intersection(_)) => CallContext::Method {
                 type_name: self.module_context().class_name.clone(),
                 singleton: false,
                 method_name: method_name.to_string(),
             },
+            Some(_) if self.steep_version() >= SteepVersion::Version2_2_0 => CallContext::Unknown,
+            Some(self_type) => {
+                ruby_exception::raise_runtime_error(format!("Unexpected self_type: {self_type}"))
+            }
         };
         let self_type = annotations
             .self_type
@@ -1029,11 +1040,36 @@ impl<'checker> TypeConstruction<'checker> {
                 break_context: None,
                 module_context: self.context.module_context.clone(),
                 self_type,
+                instance_type,
+                class_type,
                 type_env,
                 call_context,
                 variable_context,
             },
         }
+    }
+
+    fn method_instance_and_class_types(&self, self_type: Option<&Type>) -> (Type, Type) {
+        let types_of_context = || {
+            (
+                self.context.instance_type.clone(),
+                self.context.class_type.clone(),
+            )
+        };
+        if self.steep_version() < SteepVersion::Version2_2_0 {
+            return types_of_context();
+        }
+        self_type
+            .filter(|self_type| {
+                **self_type != self.context.instance_type && **self_type != self.context.class_type
+            })
+            .and_then(|self_type| {
+                Some((
+                    self.instance_type(self_type)?,
+                    self.singleton_type(self_type)?,
+                ))
+            })
+            .unwrap_or_else(types_of_context)
     }
 
     fn method_body_error(
@@ -1514,6 +1550,8 @@ impl<'checker> TypeConstruction<'checker> {
         }
         let class_name = module_context.class_name.clone();
         let self_type = module_context.module_type.clone();
+        let instance_type = module_context.instance_type.clone();
+        let class_type = module_context.module_type.clone();
         TypeConstruction {
             checker: self.checker,
             source: self.source,
@@ -1527,6 +1565,8 @@ impl<'checker> TypeConstruction<'checker> {
                 break_context: None,
                 module_context: Rc::new(module_context),
                 self_type,
+                instance_type,
+                class_type,
                 type_env,
                 call_context: CallContext::Module(class_name),
                 variable_context: Rc::new(variable_context),
@@ -1558,26 +1598,18 @@ impl<'checker> TypeConstruction<'checker> {
                 Some(entry) if entry.kind == ClassOrModule::Module => {
                     let mut types = vec![instance_type("::Object", Vec::new())];
                     for module_self in entry.self_types(environment.rbs_version) {
-                        let args = module_self
-                            .args
-                            .iter()
-                            .map(|arg| self.builder().factory.type_(arg))
-                            .collect();
-                        types.push(
-                            if module_self.name.kind()
-                                == rbs_definition::ast::TypeNameKind::Interface
-                            {
-                                Type::Interface {
-                                    name: module_self.name,
-                                    args,
+                        types.push(match module_self {
+                            ModuleSelf::Singleton { name, .. } => Type::Singleton(name),
+                            ModuleSelf::Instance { name, args, .. } => {
+                                let factory = &self.builder().factory;
+                                let args = args.iter().map(|arg| factory.type_(arg)).collect();
+                                if name.kind() == TypeNameKind::Interface {
+                                    Type::Interface { name, args }
+                                } else {
+                                    Type::NameInstance { name, args }
                                 }
-                            } else {
-                                Type::NameInstance {
-                                    name: module_self.name,
-                                    args,
-                                }
-                            },
-                        );
+                            }
+                        });
                     }
                     types.push(module_context.instance_type.clone());
                     module_context.instance_type = Type::intersection(types);

@@ -693,8 +693,8 @@ impl Ruby {
     fn config(&self, context: &Context) -> Config {
         Config {
             self_type: Some(context.self_type.clone()),
-            class_type: Some(context.module_context.module_type.clone()),
-            instance_type: Some(context.module_context.instance_type.clone()),
+            class_type: Some(context.class_type.clone()),
+            instance_type: Some(context.instance_type.clone()),
             variable_bounds: context.variable_context.upper_bounds(),
         }
     }
@@ -973,8 +973,8 @@ impl Ruby {
         let substitution = Substitution::build(
             &[],
             &[],
-            Some(context.module_context.instance_type.clone()),
-            Some(context.module_context.module_type.clone()),
+            Some(context.instance_type.clone()),
+            Some(context.class_type.clone()),
             Some(context.self_type.clone()),
         );
         let type_ = call.receiver_type.substitute(&substitution);

@@ -294,13 +294,17 @@ impl AncestorBuilder {
         self.one_ancestors_cache
     }
 
+    fn is_resolved(&self, name: &TypeName) -> bool {
+        name.is_absolute() || !self.environment.rbs_version.rejects_unresolved_type_names()
+    }
+
     fn super_class_name(&self, primary: &ClassOrModuleDeclaration) -> Result<TypeName, RbsError> {
         let super_name = match primary.super_class() {
             Some(super_class) => super_class.name.clone(),
             None => object_name(),
         };
         let normalized = self.environment.normalize_module_name(&super_name);
-        if !self.environment.is_module_name(&normalized) {
+        if !self.is_resolved(&super_name) || !self.environment.is_module_name(&normalized) {
             return Err(RbsError::NoSuperclassFound {
                 type_name: super_name,
                 location: primary.location().cloned(),
@@ -383,31 +387,40 @@ impl AncestorBuilder {
                             source: AncestorSource::Nothing,
                         });
                     }
-                    for ModuleSelf {
-                        name,
-                        args,
-                        location,
-                        ..
-                    } in module_self_types
-                    {
+                    for module_self in module_self_types {
+                        let name = module_self.name().clone();
+                        let location = module_self.location().cloned();
                         let normalized = self
                             .environment()
                             .normalize_type_name(&name)
                             .unwrap_or_else(|| name.clone());
                         let found = match normalized.kind() {
                             TypeNameKind::Class => self.environment.is_module_name(&normalized),
-                            TypeNameKind::Interface => self
-                                .environment()
-                                .interface_declarations
-                                .contains_key(&normalized),
+                            TypeNameKind::Interface => {
+                                matches!(module_self, ModuleSelf::Instance { .. })
+                                    && self
+                                        .environment()
+                                        .interface_declarations
+                                        .contains_key(&normalized)
+                            }
                             TypeNameKind::Alias => false,
                         };
-                        if !found {
+                        if !found || !self.is_resolved(&name) {
                             return Err(RbsError::NoSelfTypeFound {
                                 type_name: name,
                                 location,
                             });
                         }
+                        let ModuleSelf::Instance { args, .. } = module_self else {
+                            let entry =
+                                self.environment.module_class_entry(&name).ok_or_else(|| {
+                                    RbsError::RuntimeError(format!("Unknown module name: {name}"))
+                                })?;
+                            self_types.push(Ancestor::Singleton {
+                                name: entry.name.clone(),
+                            });
+                            continue;
+                        };
                         check_type_application_in(
                             &self.environment,
                             &name,
@@ -798,8 +811,14 @@ impl AncestorBuilder {
             )?;
         }
         for self_type in one_ancestors.self_types.iter().flatten() {
-            if self_type.name().is_class() {
-                self.instance_ancestors_building(self_type.name(), building)?;
+            match self_type {
+                Ancestor::Singleton { name } => {
+                    self.singleton_ancestors_building(name, building)?;
+                }
+                Ancestor::Instance { name, .. } if name.is_class() => {
+                    self.instance_ancestors_building(name, building)?;
+                }
+                Ancestor::Instance { .. } => {}
             }
         }
         for module in one_ancestors.included_modules.iter().flatten() {
@@ -872,10 +891,18 @@ impl AncestorBuilder {
                 let super_ancestors = self.instance_ancestors_building(name, building)?;
                 self.apply(&super_ancestors, args, None)?
             }
-            Some(Ancestor::Singleton { name }) => self
-                .singleton_ancestors_building(name, &mut Vec::new())?
-                .ancestors
-                .clone(),
+            Some(Ancestor::Singleton { name }) => {
+                let checks_recursion = self
+                    .environment
+                    .rbs_version
+                    .checks_recursion_through_singleton_super_classes();
+                let super_ancestors = if checks_recursion {
+                    self.singleton_ancestors_building(name, building)?
+                } else {
+                    self.singleton_ancestors_building(name, &mut Vec::new())?
+                };
+                super_ancestors.ancestors.clone()
+            }
             None => Vec::new(),
         };
         for module in one_ancestors.extended_modules.iter().flatten() {

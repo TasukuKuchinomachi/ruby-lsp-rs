@@ -26,6 +26,17 @@ impl IndexedNode {
     }
 }
 
+impl IndexedNode {
+    pub fn constant_name_range(&self) -> Option<SourceRange> {
+        match (self.type_, self.scope_expression, self.location.name) {
+            ("const", _, _) => self.location.expression,
+            ("casgn", Some(scope), Some(name)) => Some(scope.join(name)),
+            ("casgn", None, name) => name,
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct ConstantEntry {
     pub definitions: Vec<IndexedNode>,

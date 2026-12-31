@@ -12,12 +12,14 @@ use steep_interface::{
 };
 
 use crate::{
-    index::rbs_index::MethodDeclaration as RbsMethodDeclaration,
     locator::{self, RubyResult},
     method_name::MethodName,
     rbs_locator::{self, Component, Key},
     ruby::node::SourceRange,
-    services::type_check_service::{TypeCheckService, TypeCheckedSource},
+    services::{
+        goto_resolver::GotoResolver,
+        type_check_service::{TypeCheckService, TypeCheckedSource},
+    },
     type_inference::{constant_env::nesting_names, method_call::MethodCallKind},
 };
 
@@ -78,7 +80,7 @@ fn unique(locations: Vec<GotoLocation>) -> Vec<GotoLocation> {
     unique
 }
 
-fn unique_queries(queries: Vec<Query>) -> Vec<Query> {
+pub(super) fn unique_queries(queries: Vec<Query>) -> Vec<Query> {
     let mut unique: Vec<Query> = Vec::new();
     for query in queries {
         if !unique.contains(&query) {
@@ -86,11 +88,6 @@ fn unique_queries(queries: Vec<Query>) -> Vec<Query> {
         }
     }
     unique
-}
-
-fn test_ast_location(location: Option<SourceRange>, position: usize) -> Result<bool, GotoError> {
-    let location = location.ok_or_else(|| runtime_error("NoMethodError"))?;
-    Ok(location.begin_pos <= position && position <= location.end_pos)
 }
 
 pub fn each_type_name(type_: &Type, names: &mut Vec<TypeName>) {
@@ -237,7 +234,14 @@ impl<'service> GotoService<'service> {
             .unwrap_or_default()
     }
 
+    pub fn looks_up_every_file(&self) -> bool {
+        self.steep_version() >= SteepVersion::Version2_2_0
+    }
+
     pub fn definition(&self, path: &Path, position: usize) -> Result<Vec<GotoLocation>, GotoError> {
+        if self.looks_up_every_file() {
+            return GotoResolver { goto: self }.definition(path, position);
+        }
         let mut locations = Vec::new();
         for query in unique_queries(self.query_at(path, position)?) {
             match query {
@@ -262,6 +266,9 @@ impl<'service> GotoService<'service> {
     }
 
     pub fn query_definition(&self, name: &QueryName) -> Result<Vec<GotoLocation>, GotoError> {
+        if self.looks_up_every_file() {
+            return Ok(GotoResolver { goto: self }.query_definition(name));
+        }
         let mut locations = Vec::new();
         match name {
             QueryName::TypeName(name) => {
@@ -303,6 +310,9 @@ impl<'service> GotoService<'service> {
         path: &Path,
         position: usize,
     ) -> Result<Vec<GotoLocation>, GotoError> {
+        if self.looks_up_every_file() {
+            return GotoResolver { goto: self }.implementation(path, position);
+        }
         let mut locations = Vec::new();
         for query in unique_queries(self.query_at(path, position)?) {
             match query {
@@ -322,6 +332,9 @@ impl<'service> GotoService<'service> {
         path: &Path,
         position: usize,
     ) -> Result<Vec<GotoLocation>, GotoError> {
+        if self.looks_up_every_file() {
+            return GotoResolver { goto: self }.type_definition(path, position);
+        }
         let project = &self.service.project;
         if project.target_for_source_path(path).is_none()
             && project.target_for_signature_path(path).is_none()
@@ -395,12 +408,18 @@ impl<'service> GotoService<'service> {
                 let source = environment
                     .sources
                     .iter()
-                    .find(|source| source.path == absolute_path || source.path == path)
-                    .ok_or_else(|| runtime_error("RuntimeError"))?;
+                    .find(|source| source.path == absolute_path || source.path == path);
+                let source = match source {
+                    Some(source) => source,
+                    None if self.looks_up_every_file() => continue,
+                    None => return Err(runtime_error("RuntimeError")),
+                };
                 let locator = rbs_locator::Locator::new(&source.directives, &source.declarations);
                 let (key, components) = locator.find(position);
-                let Some(head) = components.first() else {
-                    return Err(runtime_error("RuntimeError"));
+                let head = match components.first() {
+                    Some(head) => head,
+                    None if self.looks_up_every_file() => continue,
+                    None => return Err(runtime_error("RuntimeError")),
                 };
                 if key != Some(Key::Name) {
                     continue;
@@ -467,13 +486,25 @@ impl<'service> GotoService<'service> {
                         name: super_class.name.clone(),
                     }),
                     Component::ModuleSelf(self_type) => queries.push(Query::TypeName {
-                        name: self_type.name.clone(),
+                        name: self_type.name().clone(),
                     }),
                     _ => {}
                 }
             }
         }
         Ok(queries)
+    }
+
+    fn is_cursor_in(
+        &self,
+        location: Option<SourceRange>,
+        position: usize,
+    ) -> Result<bool, GotoError> {
+        match location {
+            Some(location) => Ok(location.begin_pos <= position && position <= location.end_pos),
+            None if self.looks_up_every_file() => Ok(false),
+            None => Err(runtime_error("NoMethodError")),
+        }
     }
 
     fn query_at_implementation(
@@ -489,7 +520,7 @@ impl<'service> GotoService<'service> {
                 let node = &result.node;
                 match node.type_ {
                     "const" | "casgn" => {
-                        if test_ast_location(node.location.name, position)?
+                        if self.is_cursor_in(node.location.name, position)?
                             && let Some(name) = typing.source_index().reference(node.id).cloned()
                         {
                             queries.push(Query::Constant {
@@ -499,7 +530,7 @@ impl<'service> GotoService<'service> {
                         }
                     }
                     "def" | "defs" => {
-                        if test_ast_location(node.location.name, position)?
+                        if self.is_cursor_in(node.location.name, position)?
                             && let Some(context) = typing.cursor_context().context()
                             && let Some(method_context) = &context.method_context
                             && let Some(method) = &method_context.method
@@ -509,6 +540,8 @@ impl<'service> GotoService<'service> {
                                 let singleton = match &definition.member {
                                     DefinitionMember::MethodDefinition(member) => {
                                         member.kind == MethodKind::Singleton
+                                            || (self.looks_up_every_file()
+                                                && member.kind == MethodKind::SingletonInstance)
                                     }
                                     DefinitionMember::Attribute(member) => {
                                         member.kind == MemberKind::Singleton
@@ -532,7 +565,7 @@ impl<'service> GotoService<'service> {
                             }
                         }
                     }
-                    "send" if test_ast_location(node.location.selector, position)? => {
+                    "send" if self.is_cursor_in(node.location.selector, position)? => {
                         let block_types: &[&str] =
                             if self.steep_version() >= SteepVersion::Version2_1_0 {
                                 &["block", "numblock", "itblock"]
@@ -660,16 +693,7 @@ impl<'service> GotoService<'service> {
                 continue;
             };
             for node in &entry.definitions {
-                let range = match node.type_ {
-                    "const" => node.location.expression,
-                    "casgn" => match (node.scope_expression, node.location.name) {
-                        (Some(scope), Some(name)) => Some(scope.join(name)),
-                        (None, name) => name,
-                        _ => None,
-                    },
-                    _ => None,
-                };
-                if let Some(range) = range {
+                if let Some(range) = node.constant_name_range() {
                     locations.push(GotoLocation::Ruby {
                         path: path.clone(),
                         range,
@@ -743,16 +767,7 @@ impl<'service> GotoService<'service> {
                     declarations = index.method_declarations(initialize);
                 }
                 for declaration in declarations {
-                    let location = match declaration {
-                        RbsMethodDeclaration::MethodDefinition(definition) => {
-                            definition.name_location.as_ref()
-                        }
-                        RbsMethodDeclaration::Alias(alias) => alias.new_name_location.as_ref(),
-                        RbsMethodDeclaration::Attribute(attribute) => {
-                            attribute.name_location.as_ref()
-                        }
-                    };
-                    if let Some(location) = location {
+                    if let Some(location) = declaration.name_location() {
                         locations.push(GotoLocation::Rbs(location.clone()));
                     }
                 }
@@ -768,19 +783,36 @@ impl<'service> GotoService<'service> {
             else {
                 continue;
             };
-            for declaration in signatures.rbs_index().type_declarations(name) {
-                let location = match declaration {
-                    Declaration::Class(class) => class.name_location.as_ref(),
-                    Declaration::Module(module) => module.name_location.as_ref(),
-                    Declaration::Interface(interface) => interface.name_location.as_ref(),
-                    Declaration::TypeAlias(alias) => alias.name_location.as_ref(),
-                    Declaration::ClassAlias(alias) => alias.new_name_location.as_ref(),
-                    Declaration::Constant(_) | Declaration::Global(_) => None,
-                };
-                if let Some(location) = location {
-                    locations.push(GotoLocation::Rbs(location.clone()));
+            // Why not push every declaration: the index of Steep is a set, and the declarations
+            // are equal when a target loads one file both as a signature and as a library.
+            let mut locations_of_target: Vec<&Location> = Vec::new();
+            for location in signatures
+                .rbs_index()
+                .type_declarations(name)
+                .iter()
+                .filter_map(|declaration| declaration.name_location())
+            {
+                if !locations_of_target
+                    .iter()
+                    .any(|existing| self.is_same_place(existing, location))
+                {
+                    locations_of_target.push(location);
                 }
             }
+            locations.extend(
+                locations_of_target
+                    .into_iter()
+                    .cloned()
+                    .map(GotoLocation::Rbs),
+            );
         }
+    }
+
+    pub(super) fn is_same_place(&self, left: &Location, right: &Location) -> bool {
+        let project = &self.service.project;
+        left.start() == right.start()
+            && left.end() == right.end()
+            && project.absolute_path(Path::new(left.name()))
+                == project.absolute_path(Path::new(right.name()))
     }
 }

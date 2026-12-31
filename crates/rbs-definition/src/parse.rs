@@ -1,9 +1,9 @@
-use std::{ffi::CStr, os::raw::c_char, sync::Arc};
+use std::{borrow::Cow, ffi::CStr, os::raw::c_char, sync::Arc};
 
 use ruby_rbs::node::{
     self, AliasKind, AttrIvarName, AttributeVisibility, CommentNode, MethodDefinitionKind,
-    MethodDefinitionVisibility, NamespaceNode, Node, NodeList, RBSLocationRange, SymbolNode,
-    TypeNameNode, TypeParamVariance,
+    MethodDefinitionVisibility, ModuleSelfNode, NamespaceNode, Node, NodeList, RBSLocationRange,
+    SymbolNode, TypeNameNode, TypeParamVariance,
 };
 use ruby_rbs_sys::bindings::{
     RBSTokenType, RBSTokenType_pEOF, rbs_encoding_t, rbs_encoding_type_t::RBS_ENCODING_UTF_8,
@@ -22,6 +22,7 @@ use crate::{
     },
     inline_parser::annotation,
     location::{AstLocation, Buffer, Location, TypeLocation},
+    rbs_version::RbsVersion,
 };
 
 #[derive(Clone, Debug)]
@@ -64,25 +65,47 @@ pub struct Signature {
     pub declarations: Vec<Declaration>,
 }
 
-pub fn parse_signature(source: &str) -> Result<Signature, String> {
-    parse_signature_buffer(&Buffer::new("", source)).map_err(|error| error.to_string())
+pub fn parse_signature(source: &str, rbs_version: RbsVersion) -> Result<Signature, String> {
+    parse_signature_buffer(&Buffer::new("", source), rbs_version).map_err(|error| error.to_string())
 }
 
-pub fn parse_signature_buffer(buffer: &Arc<Buffer>) -> Result<Signature, SignatureError> {
-    let source = buffer.content.as_str();
-    let signature = match node::parse(source) {
+pub fn parse_signature_buffer(
+    buffer: &Arc<Buffer>,
+    rbs_version: RbsVersion,
+) -> Result<Signature, SignatureError> {
+    parse_masked_signature(buffer, MaskedSource::new(&buffer.content), rbs_version)
+}
+
+fn parse_masked_signature(
+    buffer: &Arc<Buffer>,
+    masked: MaskedSource<'_>,
+    rbs_version: RbsVersion,
+) -> Result<Signature, SignatureError> {
+    let signature = match node::parse(&masked.content) {
         Ok(signature) => signature,
         Err(message) => {
-            return Err(match syntax_error(buffer) {
-                Some(error) => SignatureError::Syntax(error),
-                None => SignatureError::Unsupported(message),
-            });
+            let Some(error) = syntax_error(buffer, &masked.content) else {
+                return Err(SignatureError::Unsupported(message));
+            };
+            if !rbs_version.accepts_singleton_module_self_types() {
+                return Err(SignatureError::Syntax(error));
+            }
+            return match masked.mask_singleton_self_type(buffer, &error) {
+                SingletonSelfTypeMask::Masked(masked) => {
+                    parse_masked_signature(buffer, masked, rbs_version)
+                }
+                SingletonSelfTypeMask::HasTypeArguments(error) => {
+                    Err(SignatureError::Syntax(error))
+                }
+                SingletonSelfTypeMask::Unrelated => Err(SignatureError::Syntax(error)),
+            };
         }
     };
     let parser = Parser {
         buffer,
-        source,
+        source: &masked.content,
         position: &|position| position,
+        singleton_self_types: &masked.singleton_self_types,
     };
     Ok(Signature {
         directives: signature
@@ -96,6 +119,121 @@ pub fn parse_signature_buffer(buffer: &Arc<Buffer>) -> Result<Signature, Signatu
             .map(|node| parser.declaration(node))
             .collect(),
     })
+}
+
+#[derive(Clone)]
+pub(crate) struct SingletonSelfType {
+    name_start: usize,
+    start: usize,
+    end: usize,
+}
+
+// Why not parse `singleton(C)` self types with the parser of the ruby-rbs crate: its latest
+// release, 0.3.0, has the parser of rbs 4.0, which knows only the names of classes and
+// interfaces there. Spaces of the same length replace `singleton(` and `)`, so that the
+// positions of the parsed nodes are the positions in the original source.
+struct MaskedSource<'source> {
+    content: Cow<'source, str>,
+    singleton_self_types: Vec<SingletonSelfType>,
+}
+
+enum SingletonSelfTypeMask {
+    Masked(MaskedSource<'static>),
+    HasTypeArguments(ParsingError),
+    Unrelated,
+}
+
+impl<'source> MaskedSource<'source> {
+    fn new(content: &'source str) -> MaskedSource<'source> {
+        MaskedSource {
+            content: Cow::Borrowed(content),
+            singleton_self_types: Vec::new(),
+        }
+    }
+
+    fn mask_singleton_self_type(
+        &self,
+        buffer: &Arc<Buffer>,
+        error: &ParsingError,
+    ) -> SingletonSelfTypeMask {
+        let start = error.location.start();
+        let is_self_type = error.token_type == "kSINGLETON"
+            && self.content[..start].trim_end().ends_with([':', ',']);
+        let Some((name_start, name_end, end)) = is_self_type
+            .then(|| singleton_self_type_ranges(&self.content, start))
+            .flatten()
+        else {
+            return SingletonSelfTypeMask::Unrelated;
+        };
+        let rest = &self.content[end..];
+        let next_token_start = end + (rest.len() - rest.trim_start().len());
+        if self.content[next_token_start..].starts_with('[') {
+            return SingletonSelfTypeMask::HasTypeArguments(ParsingError {
+                location: Location::new(buffer, next_token_start, next_token_start + 1),
+                error_message: "type arguments are not allowed for singleton self types"
+                    .to_string(),
+                token_type: "pLBRACKET".to_string(),
+            });
+        }
+        let content = format!(
+            "{}{}{}{}{}",
+            &self.content[..start],
+            blank(&self.content[start..name_start]),
+            &self.content[name_start..name_end],
+            blank(&self.content[name_end..end]),
+            &self.content[end..]
+        );
+        let singleton_self_types = self
+            .singleton_self_types
+            .iter()
+            .cloned()
+            .chain([SingletonSelfType {
+                name_start,
+                start,
+                end,
+            }])
+            .collect();
+        SingletonSelfTypeMask::Masked(MaskedSource {
+            content: Cow::Owned(content),
+            singleton_self_types,
+        })
+    }
+}
+
+fn blank(text: &str) -> String {
+    text.chars()
+        .map(|character| if character == '\n' { '\n' } else { ' ' })
+        .collect()
+}
+
+fn singleton_self_type_ranges(content: &str, start: usize) -> Option<(usize, usize, usize)> {
+    let skip_spaces = |position: usize| {
+        let rest = &content[position..];
+        position + (rest.len() - rest.trim_start().len())
+    };
+    let open = skip_spaces(start + "singleton".len());
+    if !content[open..].starts_with('(') {
+        return None;
+    }
+    let name_start = skip_spaces(open + 1);
+    let name_length = content[name_start..]
+        .find(|character: char| {
+            !(character.is_ascii_alphanumeric()
+                || matches!(character, '_' | ':')
+                || !character.is_ascii())
+        })
+        .unwrap_or(content.len() - name_start);
+    let name_end = name_start + name_length;
+    let is_class_name = content[name_start..name_end]
+        .rsplit("::")
+        .next()
+        .is_some_and(|name| name.starts_with(|character: char| character.is_uppercase()));
+    let close = skip_spaces(name_end);
+    (is_class_name && content[close..].starts_with(')')).then_some((
+        name_start,
+        name_end,
+        close + 1,
+    ))
 }
 
 fn directive(locations: &Parser, node: Node) -> Directive {
@@ -135,6 +273,7 @@ pub fn located_type(node: Node, buffer: &Arc<Buffer>, shift: isize) -> Type {
         buffer,
         source: &buffer.content,
         position: &|position| (position as isize + shift).max(0) as usize,
+        singleton_self_types: &[],
     }
     .type_(node)
 }
@@ -180,8 +319,7 @@ fn parsing_error(parser: &rbs_parser_t, buffer: &Arc<Buffer>) -> Option<ParsingE
     }
 }
 
-fn syntax_error(buffer: &Arc<Buffer>) -> Option<ParsingError> {
-    let source = buffer.content.as_str();
+fn syntax_error(buffer: &Arc<Buffer>, source: &str) -> Option<ParsingError> {
     unsafe {
         let start = source.as_ptr().cast::<c_char>();
         let string = rbs_string_new(start, start.add(source.len()));
@@ -260,6 +398,7 @@ pub fn parse_type(source: &str) -> Result<Option<ParsedType>, ParsingError> {
         buffer: &buffer,
         source,
         position: &|position| position,
+        singleton_self_types: &[],
     };
     Ok(Some(ParsedType {
         location: Location::new(&buffer, range.start() as usize, range.end() as usize),
@@ -307,6 +446,7 @@ pub fn parse_method_type(source: &str) -> Result<Option<MethodType>, ParsingErro
         buffer: &buffer,
         source,
         position: &|position| position,
+        singleton_self_types: &[],
     };
     Ok(Some(located.method_type(
         parser.node(method_type.cast::<rbs_node_t>()),
@@ -346,6 +486,7 @@ pub(crate) struct Parser<'buffer> {
     pub(crate) buffer: &'buffer Arc<Buffer>,
     pub(crate) source: &'buffer str,
     pub(crate) position: &'buffer dyn Fn(usize) -> usize,
+    pub(crate) singleton_self_types: &'buffer [SingletonSelfType],
 }
 
 pub(crate) fn symbol(node: SymbolNode) -> String {
@@ -856,6 +997,29 @@ impl Parser<'_> {
         }
     }
 
+    fn module_self(&self, self_type: ModuleSelfNode) -> ModuleSelf {
+        let name = type_name(self_type.name());
+        let name_location = self.location(self_type.name_location());
+        let singleton = self.singleton_self_types.iter().find(|singleton| {
+            name_location
+                .as_ref()
+                .is_some_and(|name_location| name_location.start() == singleton.name_start)
+        });
+        match singleton {
+            Some(singleton) => ModuleSelf::Singleton {
+                name,
+                location: Some(Location::new(self.buffer, singleton.start, singleton.end)),
+                name_location,
+            },
+            None => ModuleSelf::Instance {
+                name,
+                args: self.types(self_type.args()),
+                location: self.location(self_type.location()),
+                name_location,
+            },
+        }
+    }
+
     fn declaration(&self, node: Node) -> Declaration {
         match node {
             Node::Class(class) => Declaration::Class(Arc::new(ClassDeclaration {
@@ -881,12 +1045,7 @@ impl Parser<'_> {
                     .self_types()
                     .iter()
                     .map(|self_type| match self_type {
-                        Node::ModuleSelf(self_type) => ModuleSelf {
-                            name: type_name(self_type.name()),
-                            args: self.types(self_type.args()),
-                            location: self.location(self_type.location()),
-                            name_location: self.location(self_type.name_location()),
-                        },
+                        Node::ModuleSelf(self_type) => self.module_self(self_type),
                         _ => unreachable!("not a module self type"),
                     })
                     .collect(),
@@ -961,5 +1120,64 @@ impl Parser<'_> {
             })),
             _ => unreachable!("not a declaration"),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(source: &str, rbs_version: RbsVersion) -> Result<Signature, String> {
+        parse_signature_buffer(&Buffer::new("a.rbs", source), rbs_version)
+            .map_err(|error| error.to_string())
+    }
+
+    #[test]
+    fn singleton_self_types_keep_their_places_in_the_source() {
+        let source = "module A : singleton ( ::B::C ) , _X[Integer], singleton(D)\nend\n";
+        let signature = parse(source, RbsVersion::Version4_3).expect("the signature parses");
+        let [Declaration::Module(module)] = signature.declarations.as_slice() else {
+            panic!("the signature has only the module");
+        };
+        let self_types: Vec<(bool, &str, &str)> = module
+            .self_types
+            .iter()
+            .map(|self_type| {
+                let is_singleton = matches!(self_type, ModuleSelf::Singleton { .. });
+                let location = self_type.location().expect("a location");
+                let name_location = self_type.name_location().expect("a name location");
+                (is_singleton, location.source(), name_location.source())
+            })
+            .collect();
+        assert_eq!(
+            self_types,
+            [
+                (true, "singleton ( ::B::C )", "::B::C"),
+                (false, "_X[Integer]", "_X"),
+                (true, "singleton(D)", "D"),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_singleton_self_type_takes_no_type_arguments() {
+        assert_eq!(
+            parse("module A : singleton(B)[Integer]\nend\n", RbsVersion::Version4_3).err(),
+            Some(
+                "a.rbs:1:23...1:24: Syntax error: type arguments are not allowed for singleton self types, token=`[` (pLBRACKET)"
+                    .to_string()
+            )
+        );
+    }
+
+    #[test]
+    fn rbs_before_4_3_rejects_singleton_self_types() {
+        assert_eq!(
+            parse("module A : singleton(B)\nend\n", RbsVersion::Version4_2).err(),
+            Some(
+                "a.rbs:1:11...1:20: Syntax error: expected one of class/module/constant name, token=`singleton` (kSINGLETON)"
+                    .to_string()
+            )
+        );
     }
 }

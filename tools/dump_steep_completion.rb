@@ -93,6 +93,7 @@ end
 
 def rbs_completion(service, target, path, line, column)
   signature = service.signature_services[target.name] or return
+  return unless signature.files.key?(path)
   prefix_size, type_names = CompletionProvider::RBS.new(path, signature).run(line, column)
   return if type_names.empty?
 

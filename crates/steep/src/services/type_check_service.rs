@@ -34,6 +34,7 @@ use crate::{
     ruby_exception::{self, RubyException},
     services::{
         content_change::ContentChange,
+        library_files::LibraryFiles,
         signature_service::{LoadedSignatures, SignatureService, signature_target_names},
     },
     signature::{diagnostic::Diagnostic as SignatureDiagnostic, validator::ValidatorCache},
@@ -137,7 +138,7 @@ pub fn type_check_inferring(
         break_context: None,
         module_context: Rc::new(ModuleContext {
             instance_type: instance_type_.clone(),
-            module_type,
+            module_type: module_type.clone(),
             implement_name: None,
             nesting: None,
             class_name: module_name.clone(),
@@ -149,7 +150,9 @@ pub fn type_check_inferring(
             defined_instance_methods: Rc::default(),
             defined_module_methods: Rc::default(),
         }),
-        self_type: instance_type_,
+        self_type: instance_type_.clone(),
+        instance_type: instance_type_,
+        class_type: module_type,
         type_env,
         call_context: CallContext::TopLevel,
         variable_context: Rc::new(TypeVariableContext::empty()),
@@ -467,9 +470,9 @@ pub fn validate_signature(
     checker: Option<&Checker>,
     validator_cache: Rc<ValidatorCache>,
     path: &Path,
-) -> Result<Vec<expectations::Diagnostic>, String> {
+) -> Result<Vec<SignatureDiagnostic>, String> {
     let path_string = path.to_string_lossy().into_owned();
-    let diagnostics = match (checker, service.current_signatures()) {
+    match (checker, service.current_signatures()) {
         (Some(checker), Some(signatures)) => ruby_exception::rescue(|| {
             signatures.signature_validation().validate_path(
                 &checker.builder,
@@ -482,13 +485,16 @@ pub fn validate_signature(
                 "validating signatures in {} raised {exception}, which Steep does not rescue",
                 path.display()
             )
-        })?,
-        _ => service.error_diagnostics_for(&path_string),
-    };
-    Ok(diagnostics
+        }),
+        _ => Ok(service.error_diagnostics_for(&path_string)),
+    }
+}
+
+fn expectations_of(diagnostics: &[SignatureDiagnostic]) -> Vec<expectations::Diagnostic> {
+    diagnostics
         .iter()
         .filter_map(SignatureDiagnostic::to_expectation)
-        .collect())
+        .collect()
 }
 
 pub struct CheckedSource {
@@ -563,8 +569,16 @@ pub fn check_project(
             all_files.push(path);
         }
     }
+    let library_files = LibraryFiles::find(rbs_gem, project, steep_version);
     for (target_index, target) in project.targets.iter().enumerate() {
-        let service = match SignatureService::load(rbs_gem, project, target, steep_version, jobs) {
+        let service = match SignatureService::load(
+            rbs_gem,
+            project,
+            target,
+            &library_files,
+            steep_version,
+            jobs,
+        ) {
             Ok(service) => service,
             Err(error) => {
                 failures.push(format!(
@@ -576,6 +590,7 @@ pub fn check_project(
         };
         let mut works: Vec<Work> = target_signature_paths(project, target)
             .into_iter()
+            .filter(|path| library_files.is_signature_of_project(project, path))
             .chain(inline_source::target_inline_paths(project, target))
             .map(Work::Signature)
             .collect();
@@ -641,7 +656,7 @@ pub fn check_project(
                     ) {
                         Ok(diagnostics) => WorkResult::File(FileDiagnostics {
                             path: path.clone(),
-                            diagnostics,
+                            diagnostics: expectations_of(&diagnostics),
                         }),
                         Err(message) => WorkResult::Failure(message),
                     },
@@ -721,6 +736,7 @@ pub struct TypeCheckService {
     pub project: Project,
     pub enabled_checks: EnabledChecks,
     pub signature_services: IndexMap<String, SignatureService>,
+    library_files: LibraryFiles,
     pub source_files: IndexMap<PathBuf, SourceFile>,
     pub signature_validation_diagnostics:
         IndexMap<String, IndexMap<PathBuf, Vec<expectations::Diagnostic>>>,
@@ -739,10 +755,18 @@ impl TypeCheckService {
     ) -> Result<TypeCheckService, String> {
         let mut signature_services = IndexMap::default();
         let mut signature_validation_diagnostics = IndexMap::default();
+        let library_files = LibraryFiles::find(rbs_gem, &project, steep_version);
         for target in &project.targets {
             signature_services.insert(
                 target.name.clone(),
-                SignatureService::load(rbs_gem, &project, target, steep_version, jobs)?,
+                SignatureService::load(
+                    rbs_gem,
+                    &project,
+                    target,
+                    &library_files,
+                    steep_version,
+                    jobs,
+                )?,
             );
             signature_validation_diagnostics.insert(target.name.clone(), IndexMap::default());
         }
@@ -750,6 +774,7 @@ impl TypeCheckService {
             project,
             enabled_checks,
             signature_services,
+            library_files,
             source_files: IndexMap::default(),
             signature_validation_diagnostics,
             inference_rules: InferenceRules::STEEP,
@@ -832,7 +857,13 @@ impl TypeCheckService {
         let mut signature_changes: IndexMap<String, Vec<(PathBuf, Vec<ContentChange>)>> =
             IndexMap::default();
         for (path, path_changes) in changes {
-            for target_name in signature_target_names(&self.project, path) {
+            let target_names = signature_target_names(&self.project, path)
+                .into_iter()
+                .filter(|target_name| {
+                    self.library_files
+                        .loads_as_signature(&self.project, target_name, path)
+                });
+            for target_name in target_names {
                 signature_changes
                     .entry(target_name)
                     .or_default()
@@ -926,7 +957,7 @@ impl TypeCheckService {
         &mut self,
         path: &Path,
         target_name: &str,
-    ) -> Result<Vec<expectations::Diagnostic>, String> {
+    ) -> Result<Vec<SignatureDiagnostic>, String> {
         let checker = self.checker(target_name);
         let service = self
             .signature_services
@@ -941,7 +972,7 @@ impl TypeCheckService {
         self.signature_validation_diagnostics
             .entry(target_name.to_string())
             .or_default()
-            .insert(path.to_path_buf(), diagnostics.clone());
+            .insert(path.to_path_buf(), expectations_of(&diagnostics));
         Ok(diagnostics)
     }
 

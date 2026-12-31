@@ -55,7 +55,9 @@ impl<'source> PrismParse<'source> {
             options.line = 1;
             options.version = match steep_version {
                 SteepVersion::Version2_0_0 => PM_OPTIONS_VERSION_CRUBY_3_3,
-                SteepVersion::Version2_1_0 => PM_OPTIONS_VERSION_CRUBY_3_4,
+                SteepVersion::Version2_1_0
+                | SteepVersion::Version2_2_0
+                | SteepVersion::Version2_2_1 => PM_OPTIONS_VERSION_CRUBY_3_4,
             };
             options.encoding_locked = true;
             options.partial_script = true;

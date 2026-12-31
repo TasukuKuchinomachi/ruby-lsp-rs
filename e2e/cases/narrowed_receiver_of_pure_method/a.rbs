@@ -1,0 +1,13 @@
+class Node
+  %a{pure} def value: () -> (Integer | String)
+
+  %a{pure} def child: () -> Node?
+end
+
+class TextNode < Node
+  %a{pure} def value: () -> String
+end
+
+class Visitor
+  def visit: (Node | TextNode) -> void
+end

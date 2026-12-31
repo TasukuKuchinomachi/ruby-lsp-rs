@@ -5,12 +5,19 @@ use rbs_definition::{loader::RbsGem, rbs_version::RbsVersion};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum SteepVersion {
     Version2_0_0,
-    #[default]
     Version2_1_0,
+    Version2_2_0,
+    #[default]
+    Version2_2_1,
 }
 
 impl SteepVersion {
-    pub const ALL: [SteepVersion; 2] = [SteepVersion::Version2_0_0, SteepVersion::Version2_1_0];
+    pub const ALL: [SteepVersion; 4] = [
+        SteepVersion::Version2_0_0,
+        SteepVersion::Version2_1_0,
+        SteepVersion::Version2_2_0,
+        SteepVersion::Version2_2_1,
+    ];
 
     pub fn parse(version: &str) -> Option<SteepVersion> {
         SteepVersion::ALL
@@ -22,6 +29,8 @@ impl SteepVersion {
         match self {
             SteepVersion::Version2_0_0 => "2.0.0",
             SteepVersion::Version2_1_0 => "2.1.0",
+            SteepVersion::Version2_2_0 => "2.2.0",
+            SteepVersion::Version2_2_1 => "2.2.1",
         }
     }
 
@@ -29,6 +38,7 @@ impl SteepVersion {
         match self {
             SteepVersion::Version2_0_0 => RbsVersion::Version4_1,
             SteepVersion::Version2_1_0 => RbsVersion::Version4_2,
+            SteepVersion::Version2_2_0 | SteepVersion::Version2_2_1 => RbsVersion::Version4_3,
         }
     }
 

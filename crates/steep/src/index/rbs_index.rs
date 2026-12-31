@@ -8,6 +8,7 @@ use rbs_definition::{
     location::Location,
 };
 use std::sync::Arc;
+use steep_interface::steep_version::SteepVersion;
 
 use crate::method_name::MethodName;
 
@@ -52,7 +53,7 @@ fn same_location(left: Option<&Location>, right: Option<&Location>) -> bool {
 }
 
 impl RbsIndex {
-    pub fn build(environment: &Environment) -> RbsIndex {
+    pub fn build(environment: &Environment, steep_version: SteepVersion) -> RbsIndex {
         let mut index = RbsIndex::default();
         for (name, entry) in &environment.class_declarations {
             for declaration in entry.declarations() {
@@ -65,9 +66,10 @@ impl RbsIndex {
                     }
                 };
                 index.add_type_declaration(name, declaration_value);
-                let declared_in_ruby = declaration.declared_in_ruby();
+                let indexes_only_methods =
+                    declaration.declared_in_ruby() && steep_version < SteepVersion::Version2_2_0;
                 for member in members {
-                    index.member(name, member, declared_in_ruby);
+                    index.member(name, member, indexes_only_methods);
                 }
             }
         }
@@ -109,23 +111,23 @@ impl RbsIndex {
 
     fn add_method_declaration(&mut self, name: MethodName, declaration: MethodDeclaration) {
         let declarations = self.method_index.entry(name).or_default();
-        if !declarations
-            .iter()
-            .any(|existing| same_location(existing.location(), declaration.location()))
-        {
+        if !declarations.iter().any(|existing| {
+            same_location(existing.location(), declaration.location())
+                && same_location(existing.name_location(), declaration.name_location())
+        }) {
             declarations.push(declaration);
         }
     }
 
-    fn member(&mut self, type_name: &TypeName, member: &Member, declared_in_ruby: bool) {
+    fn member(&mut self, type_name: &TypeName, member: &Member, indexes_only_methods: bool) {
         match member {
-            Member::MethodDefinition(definition) if declared_in_ruby => {
+            Member::MethodDefinition(definition) if indexes_only_methods => {
                 self.add_method_declaration(
                     MethodName::instance(type_name.clone(), definition.name.clone()),
                     MethodDeclaration::MethodDefinition(definition.clone()),
                 );
             }
-            _ if declared_in_ruby => {}
+            _ if indexes_only_methods => {}
             Member::MethodDefinition(definition) => {
                 if matches!(
                     definition.kind,

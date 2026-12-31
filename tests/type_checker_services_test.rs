@@ -361,6 +361,47 @@ fn checks_the_unsaved_text_of_a_ruby_file() {
 }
 
 #[test]
+fn links_the_other_definitions_of_a_duplicated_method_with_steep_2_2() {
+    let workspace = temporary_workspace("duplicated-method");
+    let lockfile = std::fs::read_to_string(workspace.join("Gemfile.lock")).unwrap();
+    std::fs::write(workspace.join("Gemfile.lock"), lockfile.replace("2.1.0", "2.2.1")).unwrap();
+    std::fs::write(
+        workspace.join("sig/first.rbs"),
+        "class Twice\n  def name: () -> String\nend\n",
+    )
+    .unwrap();
+    std::fs::write(
+        workspace.join("sig/second.rbs"),
+        "class Twice\n  def name: () -> Integer\nend\n",
+    )
+    .unwrap();
+    let mut server = start_server_in(&workspace, json!({}));
+    let first = server.open("sig/first.rbs");
+    let second = server.open("sig/second.rbs");
+    for (uri, end, other_uri, other_end) in [(&first, 24, &second, 25), (&second, 25, &first, 24)] {
+        assert_eq!(
+            server.type_diagnostics(uri),
+            vec![json!({
+                "code": "RBS::DuplicatedMethodDefinition",
+                "message": "Non-overloading method definition of `name` in `::Twice` cannot be duplicated",
+                "range": { "start": position(1, 2), "end": position(1, end) },
+                "relatedInformation": [{
+                    "location": {
+                        "uri": other_uri,
+                        "range": { "start": position(1, 2), "end": position(1, other_end) },
+                    },
+                    "message": "Another definition of `name`",
+                }],
+                "severity": 1,
+                "source": "ruby-lsp-rs",
+            })]
+        );
+    }
+    drop(server);
+    std::fs::remove_dir_all(&workspace).unwrap();
+}
+
+#[test]
 fn reports_signature_problems_in_signature_files() {
     let mut server = start_server();
     let uri = server.open("sig/invalid_signature.rbs");

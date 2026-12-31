@@ -1,0 +1,40 @@
+module Library
+  class Comment
+    def body: () -> String
+  end
+
+  interface _Each[T]
+    def each: () { (T) -> void } -> void
+  end
+end
+
+module Parser
+  class Library
+  end
+
+  class Foo
+    def comment: () -> Library::Comment
+
+    def comments: (Array[Library::Comment], ::Library::Comment) -> Missing
+
+    attr_reader item: Library::Comment?
+
+    @variable: Array[Library::Comment]
+
+    include Enumerable[Library::Comment]
+  end
+
+  class Bounded
+    def bounded: [T < Library::Comment] (T) -> void
+  end
+
+  LIMIT: Library::Comment
+
+  type list = Array[Library::Comment] | Missing
+
+  interface _Reader
+    def read: () -> Library::Comment
+  end
+end
+
+$global: Missing

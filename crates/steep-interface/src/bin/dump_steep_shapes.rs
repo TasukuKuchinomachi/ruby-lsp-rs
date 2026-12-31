@@ -66,9 +66,8 @@ fn dump_all(
     implicitly_returns_nil: bool,
     steep_version: SteepVersion,
 ) -> String {
-    let mut builder = Builder::new(environment.clone());
+    let mut builder = Builder::new(environment.clone(), steep_version);
     builder.implicitly_returns_nil = implicitly_returns_nil;
-    builder.steep_version = steep_version;
     let mut output = String::new();
 
     let mut class_names: Vec<&TypeName> = environment.class_declarations.keys().collect();

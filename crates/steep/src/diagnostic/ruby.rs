@@ -250,9 +250,11 @@ pub fn no_method(
     method: &str,
     steep_version: SteepVersion,
 ) -> Diagnostic {
-    let location = match (node.type_, steep_version) {
-        ("send", _) => node.location.operator.or(node.location.selector),
-        ("block", _) | ("numblock" | "itblock", SteepVersion::Version2_1_0) => {
+    let locates_numbered_blocks = steep_version >= SteepVersion::Version2_1_0;
+    let location = match node.type_ {
+        "send" => node.location.operator.or(node.location.selector),
+        "block" => node.child_node(0).and_then(|send| send.location.selector),
+        "numblock" | "itblock" if locates_numbered_blocks => {
             node.child_node(0).and_then(|send| send.location.selector)
         }
         _ => None,

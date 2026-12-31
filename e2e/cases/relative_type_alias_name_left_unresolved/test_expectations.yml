@@ -3,27 +3,47 @@
   diagnostics:
   - range:
       start:
-        line: 29
-        character: 12
+        line: 12
+        character: 10
       end:
-        line: 29
-        character: 15
-    severity: ERROR
-    message: Type `(::String | ::Integer)` does not have method `foo`
-    code: Ruby::NoMethod
-  - range:
-      start:
-        line: 30
-        character: 13
-      end:
-        line: 30
-        character: 20
+        line: 12
+        character: 18
     severity: ERROR
     message: |-
-      Cannot pass a value of type `::Symbol` as an argument of type `Outer::member`
-        ::Symbol <: Outer::member
-          ::Symbol <: (::String | ::Integer)
-            ::Symbol <: ::String
-              ::Object <: ::String
-                ::BasicObject <: ::String
-    code: Ruby::ArgumentTypeMismatch
+      Cannot allow method body have type `(::String | ::Integer | nil)` because declared as type `(::String | ::Integer)`
+        (::String | ::Integer | nil) <: (::String | ::Integer)
+          nil <: (::String | ::Integer)
+            nil <: ::String
+    code: Ruby::MethodBodyTypeMismatch
+- file: a.rbs
+  diagnostics:
+  - range:
+      start:
+        line: 9
+        character: 26
+      end:
+        line: 9
+        character: 39
+    severity: ERROR
+    message: Cannot find type `Outer::member`
+    code: RBS::UnknownTypeName
+  - range:
+      start:
+        line: 11
+        character: 23
+      end:
+        line: 11
+        character: 36
+    severity: ERROR
+    message: Cannot find type `Outer::member`
+    code: RBS::UnknownTypeName
+  - range:
+      start:
+        line: 15
+        character: 20
+      end:
+        line: 15
+        character: 33
+    severity: ERROR
+    message: Cannot find type `Outer::member`
+    code: RBS::UnknownTypeName

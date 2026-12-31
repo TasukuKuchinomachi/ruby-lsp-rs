@@ -1,0 +1,13 @@
+---
+- file: a.rbs
+  diagnostics:
+  - range:
+      start:
+        line: 5
+        character: 0
+      end:
+        line: 7
+        character: 3
+    severity: ERROR
+    message: Different generic parameters are specified across definitions of `::Pair`
+    code: RBS::GenericParameterMismatch

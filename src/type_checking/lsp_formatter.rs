@@ -1,4 +1,4 @@
-use rbs_definition::ast::{ClassOrModule, Declaration, Type as RbsType, TypeName, TypeParameter, Variance};
+use rbs_definition::ast::{ClassOrModule, Declaration, ModuleSelf, Type as RbsType, TypeName, TypeParameter, Variance};
 use rbs_definition::definition_builder::{DefinitionMember, Method};
 use steep::method_name::MethodName;
 use steep::services::completion_provider::CompletionItem;
@@ -473,7 +473,10 @@ pub fn declaration_summary(declaration: &Declaration) -> String {
                 let self_types: Vec<String> = module
                     .self_types
                     .iter()
-                    .map(|self_type| name_and_arguments(&self_type.name, &self_type.args))
+                    .map(|self_type| match self_type {
+                        ModuleSelf::Singleton { name, .. } => format!("singleton({name})"),
+                        ModuleSelf::Instance { name, args, .. } => name_and_arguments(name, args),
+                    })
                     .collect();
                 format!(" : {}", self_types.join(", "))
             };

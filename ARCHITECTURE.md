@@ -40,11 +40,19 @@ The type checker is a Rust port of Steep, split into crates that mirror Steep an
 | `crates/steep` | Steep: `Project::DSL`, the parser gem AST, `TypeConstruction`, `Typing`, diagnostics, `Services::*` |
 
 `RbsGem` reads the version of the rbs gem from its `lib/rbs/version.rb`, and `Environment` carries it as an `RbsVersion`
-(4.1 or 4.2). Where rbs 4.1.x and 4.2.x build differently, `crates/rbs-definition` follows the version: rbs 4.2.x aligns
+(4.1 to 4.4). Where the versions build differently, `crates/rbs-definition` follows the version: rbs 4.2 aligns
 the type parameters of a class or module declaration with those of the entry (`ClassEntry#align_params`) for the
-superclass and the self types too, and renames the bounds of renamed type parameters (`AST::TypeParam.rename`).
+superclass and the self types too, and renames the bounds of renamed type parameters (`AST::TypeParam.rename`), rbs 4.3
+accepts `singleton(C)` as the self type of a module, and rbs 4.4 rejects the type names that were not resolved.
 Each difference is a method of `RbsVersion` that tells what the version does, such as `aligns_super_class_arguments`, so
 the definition builders never compare versions, and adding a version means filling in the `match` of each method.
+
+The signatures are parsed with the `ruby-rbs` crate, whose latest release, 0.3.0, has the parser of rbs 4.0. `parse.rs`
+replaces `singleton(` and `)` of a module self type with spaces before parsing it, and remembers where they were.
+
+Steep 2.2 validates signatures by walking the declarations of a file (`signature/declaration_validator.rs`), and the older
+versions by the names that the file declares (`signature/validator.rs`). It also answers jumps from an index of every
+file (`services/goto_resolver.rs`) instead of asking each target (`services/goto_service.rs`).
 
 The server uses the services of `crates/steep` as Steep's language server uses them, through `src/type_checking/`:
 
@@ -59,7 +67,7 @@ The server uses the services of `crates/steep` as Steep's language server uses t
   `Command::Load`: the thread reads the `Steepfile` without running Ruby (a single `default` target checking `.` with
   signatures in `sig` when there is none), decides the Steep version from `Gemfile.lock` (`steep_gem.rs`), finds the rbs
   gem (`RBS_GEM_DIRECTORY`, the rbs of `Gemfile.lock`, or the newest supported one, `environment_loader.rs`), rejects
-  Steep 2.1.0 with rbs 4.1.x, loads the signatures of every target once, and answers `Event::Loaded`. Until then the requests answer
+  an rbs gem older than the Steep version requires, loads the signatures of every target once, and answers `Event::Loaded`. Until then the requests answer
   without type information.
 - `didOpen` and `didChange` send the whole text of `.rb` and `.rbs` documents as `Command::SetText`, applied as a
   `ContentChange`. A Ruby file is type checked again on the next query. A change of a `.rbs` file or of a file with inline

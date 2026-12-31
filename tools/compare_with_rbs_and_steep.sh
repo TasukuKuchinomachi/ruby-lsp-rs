@@ -3,14 +3,14 @@ set -eu
 
 repository=$(cd "$(dirname "$0")/.." && pwd)
 ruby_command=${RUBY_COMMAND:-ruby}
-rbs_version=4.2.0
-steep_version=2.1.0
+rbs_version=4.4.1
+steep_version=2.2.1
 for argument in "$@"; do
   case $argument in
-    --steep-version=2.0.0|--steep-version=2.1.0) steep_version=${argument#*=} ;;
-    --rbs-version=4.[12].[0-9]|--rbs-version=4.[12].[0-9][0-9]) rbs_version=${argument#*=} ;;
+    --steep-version=2.0.0|--steep-version=2.1.0|--steep-version=2.2.0|--steep-version=2.2.1) steep_version=${argument#*=} ;;
+    --rbs-version=4.[1234].[0-9]|--rbs-version=4.[1234].[0-9][0-9]) rbs_version=${argument#*=} ;;
     *)
-      echo "Usage: tools/compare_with_rbs_and_steep.sh [--steep-version=2.0.0|2.1.0] [--rbs-version=4.1.x|4.2.x]" >&2
+      echo "Usage: tools/compare_with_rbs_and_steep.sh [--steep-version=2.0.0|2.1.0|2.2.0|2.2.1] [--rbs-version=4.1.x|4.2.x|4.3.x|4.4.x]" >&2
       exit 2
       ;;
   esac
@@ -18,6 +18,10 @@ done
 case $steep_version/$rbs_version in
   2.1.0/4.1.*)
     echo "Steep 2.1.0 requires rbs 4.2 or later, not rbs $rbs_version" >&2
+    exit 2
+    ;;
+  2.2.*/4.[12].*)
+    echo "Steep $steep_version requires rbs 4.3 or later, not rbs $rbs_version" >&2
     exit 2
     ;;
 esac
@@ -37,6 +41,8 @@ steep_tag_commit() {
   case $1 in
     2.0.0) echo 652568f78160da8cffefc6f62ac1dd6fca3d36a7 ;;
     2.1.0) echo 3b75b367c9ad3d07f8f053c0c1f28e4bab560f5d ;;
+    2.2.0) echo 5a1089bae963e7582868be6bb87b7101d45b2bbf ;;
+    2.2.1) echo 6a2bb5d14abff3836105a9f7c5af47dc00c525c1 ;;
   esac
 }
 
@@ -66,11 +72,11 @@ compare() {
   ruby_version_argument=
   rust_version_argument=
   case $kind in
-    steep_*) ruby_version_argument=--steep-version=$steep_version ;;
+    steep_*)
+      ruby_version_argument=--steep-version=$steep_version
+      rust_version_argument=--steep-version=$steep_version
+      ;;
   esac
-  if [ "$kind" = steep_shapes ]; then
-    rust_version_argument=--steep-version=$steep_version
-  fi
   $ruby_command "$repository/tools/dump_$kind.rb" --rbs-version="$rbs_version" $ruby_version_argument "$@" > "$output/expected.txt"
   cargo run --quiet --release --manifest-path "$repository/Cargo.toml" -p "$(package_of "$kind")" --bin "dump_$kind" -- $rust_version_argument "$rbs_gem" "$@" > "$output/actual.txt"
   report "$label"
@@ -88,6 +94,10 @@ report() {
 
 kinds="rbs_environment rbs_ancestors rbs_definitions steep_shapes"
 fixtures="environment ancestors definitions shapes"
+case $rbs_version in
+  4.[12].*) ;;
+  *) fixtures="$fixtures singleton_self_types" ;;
+esac
 
 for kind in $kinds; do
   compare "$kind (core)" "$kind"

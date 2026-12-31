@@ -1,7 +1,7 @@
 steep_version_argument = ARGV.find { |argument| argument.start_with?("--steep-version=") }
-steep_version = steep_version_argument ? ARGV.delete(steep_version_argument).delete_prefix("--steep-version=") : "2.1.0"
+steep_version = steep_version_argument ? ARGV.delete(steep_version_argument).delete_prefix("--steep-version=") : "2.2.1"
 rbs_version_argument = ARGV.find { |argument| argument.start_with?("--rbs-version=") }
-rbs_version = rbs_version_argument ? ARGV.delete(rbs_version_argument).delete_prefix("--rbs-version=") : "4.2.0"
+rbs_version = rbs_version_argument ? ARGV.delete(rbs_version_argument).delete_prefix("--rbs-version=") : "4.4.1"
 gem "rbs", rbs_version
 gem "steep", steep_version
 require "steep"
@@ -31,9 +31,18 @@ module SteepServices
 
   def load_service(project, paths)
     service = Steep::Services::TypeCheckService.new(project: project)
-    changes = paths.to_h { |path| [path, [Steep::Services::ContentChange.string((project.base_dir + path).read)]] }
+    changes = paths_except_libraries(project, service, paths).to_h { |path| [path, [Steep::Services::ContentChange.string((project.base_dir + path).read)]] }
     service.update(changes: changes)
     service
+  end
+
+  # Why not pass every path: the language server of Steep 2.2.0 drops the changes of the
+  # files that a target loads as a library before they reach the service.
+  def paths_except_libraries(project, service, paths)
+    return paths unless Steep::VERSION == "2.2.0"
+
+    library_paths = service.signature_services.each_value.flat_map { |signature_service| signature_service.env_rbs_paths.to_a }
+    paths.reject { |path| library_paths.include?(project.absolute_path(path)) }
   end
 
   def query_positions(text)

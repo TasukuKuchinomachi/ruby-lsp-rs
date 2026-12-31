@@ -1,0 +1,232 @@
+---
+- file: a.rb
+  diagnostics:
+  - range:
+      start:
+        line: 3
+        character: 21
+      end:
+        line: 3
+        character: 33
+    severity: ERROR
+    message: |-
+      Cannot break with a value of type `::String` because type `::Array[::Integer]` is assumed
+        ::String <: ::Array[::Integer]
+          ::Object <: ::Array[::Integer]
+            ::BasicObject <: ::Array[::Integer]
+    code: Ruby::BreakTypeMismatch
+  - range:
+      start:
+        line: 3
+        character: 45
+      end:
+        line: 3
+        character: 59
+    severity: ERROR
+    message: Type `::Array[::Integer]` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 5
+        character: 13
+      end:
+        line: 5
+        character: 18
+    severity: ERROR
+    message: |-
+      Breaking without a value may result an error because a value of type `::String` is expected
+        nil <: ::String
+    code: Ruby::ImplicitBreakValueMismatch
+  - range:
+      start:
+        line: 5
+        character: 21
+      end:
+        line: 5
+        character: 35
+    severity: ERROR
+    message: Type `::String` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 7
+        character: 17
+      end:
+        line: 7
+        character: 24
+    severity: ERROR
+    message: |-
+      Cannot break with a value of type `::Integer` because type `::String` is assumed
+        ::Integer <: ::String
+          ::Numeric <: ::String
+            ::Object <: ::String
+              ::BasicObject <: ::String
+    code: Ruby::BreakTypeMismatch
+  - range:
+      start:
+        line: 7
+        character: 35
+      end:
+        line: 7
+        character: 45
+    severity: ERROR
+    message: |-
+      Cannot break with a value of type `::Symbol` because type `::String` is assumed
+        ::Symbol <: ::String
+          ::Object <: ::String
+            ::BasicObject <: ::String
+    code: Ruby::BreakTypeMismatch
+  - range:
+      start:
+        line: 7
+        character: 48
+      end:
+        line: 7
+        character: 62
+    severity: ERROR
+    message: Type `::String` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 9
+        character: 24
+      end:
+        line: 9
+        character: 36
+    severity: ERROR
+    message: |-
+      Cannot break with a value of type `::String` because type `::Array[::Integer]` is assumed
+        ::String <: ::Array[::Integer]
+          ::Object <: ::Array[::Integer]
+            ::BasicObject <: ::Array[::Integer]
+    code: Ruby::BreakTypeMismatch
+  - range:
+      start:
+        line: 9
+        character: 51
+      end:
+        line: 9
+        character: 65
+    severity: ERROR
+    message: Type `::Array[::Integer]` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 11
+        character: 15
+      end:
+        line: 11
+        character: 28
+    severity: ERROR
+    message: |-
+      Cannot break with a value of type `::Symbol` because type `[T(2), T(2)]` is assumed
+        ::Symbol <: [T(2), T(2)]
+    code: Ruby::BreakTypeMismatch
+  - range:
+      start:
+        line: 11
+        character: 48
+      end:
+        line: 11
+        character: 62
+    severity: ERROR
+    message: Type `[::Integer, ::Integer]` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 14
+        character: 13
+      end:
+        line: 14
+        character: 18
+    severity: ERROR
+    message: |-
+      Breaking without a value may result an error because a value of type `::Array[::Integer]` is expected
+        nil <: ::Array[::Integer]
+    code: Ruby::ImplicitBreakValueMismatch
+  - range:
+      start:
+        line: 16
+        character: 4
+      end:
+        line: 16
+        character: 13
+    severity: ERROR
+    message: |-
+      Cannot break with a value of type `::Float` because type `nil` is assumed
+        ::Float <: nil
+    code: Ruby::BreakTypeMismatch
+  - range:
+      start:
+        line: 18
+        character: 2
+      end:
+        line: 18
+        character: 11
+    severity: ERROR
+    message: |-
+      Cannot break with a value of type `::Array[::Integer]` because type `::String` is assumed
+        ::Array[::Integer] <: ::String
+          ::Object <: ::String
+            ::BasicObject <: ::String
+    code: Ruby::BreakTypeMismatch
+  - range:
+      start:
+        line: 19
+        character: 4
+      end:
+        line: 19
+        character: 18
+    severity: ERROR
+    message: Type `::String` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 24
+        character: 4
+      end:
+        line: 24
+        character: 18
+    severity: ERROR
+    message: Type `(::Symbol | ::String)` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 28
+        character: 2
+      end:
+        line: 28
+        character: 7
+    severity: ERROR
+    message: |-
+      Breaking without a value may result an error because a value of type `(::String | ::Symbol)` is expected
+        nil <: (::String | ::Symbol)
+          nil <: ::String
+    code: Ruby::ImplicitBreakValueMismatch
+  - range:
+      start:
+        line: 32
+        character: 20
+      end:
+        line: 32
+        character: 27
+    severity: ERROR
+    message: |-
+      Cannot break with a value of type `::Integer` because type `::String` is assumed
+        ::Integer <: ::String
+          ::Numeric <: ::String
+            ::Object <: ::String
+              ::BasicObject <: ::String
+    code: Ruby::BreakTypeMismatch
+  - range:
+      start:
+        line: 35
+        character: 2
+      end:
+        line: 35
+        character: 7
+    severity: ERROR
+    message: |-
+      Breaking without a value may result an error because a value of type `::Array[T(3)]` is expected
+        nil <: ::Array[T(3)]
+    code: Ruby::ImplicitBreakValueMismatch

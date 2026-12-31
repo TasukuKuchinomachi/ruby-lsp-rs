@@ -112,7 +112,7 @@ pub fn load(rbs_gem_directory: &Path, directories: &[PathBuf]) -> Result<Environ
         .map(|path| {
             let content = fs::read_to_string(&path)
                 .map_err(|error| format!("{}: {error}", path.display()))?;
-            let signature = parse_signature(&content)
+            let signature = parse_signature(&content, rbs_gem.version)
                 .map_err(|error| format!("{}: {error}", path.display()))?;
             Ok(Source {
                 path,

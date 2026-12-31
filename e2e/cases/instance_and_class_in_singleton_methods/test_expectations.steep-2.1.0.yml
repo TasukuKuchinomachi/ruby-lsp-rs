@@ -1,0 +1,121 @@
+---
+- file: a.rb
+  diagnostics:
+  - range:
+      start:
+        line: 1
+        character: 6
+      end:
+        line: 1
+        character: 9
+    severity: ERROR
+    message: Cannot find implementation of method `::Foo.find`
+    code: Ruby::MethodDefinitionMissing
+  - range:
+      start:
+        line: 3
+        character: 8
+      end:
+        line: 3
+        character: 13
+    severity: ERROR
+    message: |-
+      Cannot allow method body have type `::Foo` because declared as type `instance`
+        ::Foo <: instance
+          ::Foo <: singleton(::Foo)
+            ::Object <: singleton(::Foo)
+              ::BasicObject <: singleton(::Foo)
+    code: Ruby::MethodBodyTypeMismatch
+  - range:
+      start:
+        line: 4
+        character: 10
+      end:
+        line: 4
+        character: 24
+    severity: ERROR
+    message: Type `::Foo` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 8
+        character: 8
+      end:
+        line: 8
+        character: 13
+    severity: ERROR
+    message: |-
+      Cannot allow method body have type `self` because declared as type `class`
+        self <: class
+          ::Class <: self
+    code: Ruby::MethodBodyTypeMismatch
+  - range:
+      start:
+        line: 18
+        character: 9
+      end:
+        line: 18
+        character: 23
+    severity: ERROR
+    message: Type `::Class` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 21
+        character: 11
+      end:
+        line: 21
+        character: 17
+    severity: ERROR
+    message: |-
+      Cannot allow method body have type `::Integer` because declared as type `instance`
+        ::Integer <: instance
+          ::Integer <: ::Foo
+            ::Numeric <: ::Foo
+              ::Object <: ::Foo
+                ::BasicObject <: ::Foo
+    code: Ruby::MethodBodyTypeMismatch
+  - range:
+      start:
+        line: 42
+        character: 4
+      end:
+        line: 45
+        character: 7
+    severity: ERROR
+    message: 'UnexpectedError: Unexpected self_type: untyped(RuntimeError)'
+    code: Ruby::UnexpectedError
+  - range:
+      start:
+        line: 42
+        character: 12
+      end:
+        line: 42
+        character: 20
+    severity: ERROR
+    message: Method `anything` is defined in undeclared module
+    code: Ruby::MethodDefinitionInUndeclaredModule
+  - range:
+      start:
+        line: 50
+        character: 11
+      end:
+        line: 50
+        character: 15
+    severity: ERROR
+    message: |-
+      Cannot allow method body have type `::String` because declared as type `::Integer`
+        ::String <: ::Integer
+          ::Object <: ::Integer
+            ::BasicObject <: ::Integer
+    code: Ruby::MethodBodyTypeMismatch
+  - range:
+      start:
+        line: 51
+        character: 7
+      end:
+        line: 51
+        character: 21
+    severity: ERROR
+    message: Type `::Integer` does not have method `no_such_method`
+    code: Ruby::NoMethod

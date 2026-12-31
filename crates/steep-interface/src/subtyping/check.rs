@@ -9,6 +9,7 @@ use rbs_definition::{collections::HashMap, errors::RbsError};
 use crate::{
     builder::{Builder, Config, Entry, Shape},
     method_type::{Block, Function, MethodType, Params, PositionalKind, TypeParam},
+    steep_version::SteepVersion,
     substitution::Substitution,
     subtyping::{
         cache::{Cache, CacheKey},
@@ -118,6 +119,12 @@ fn boolean_union() -> Type {
         Type::Literal(Literal::Bool(true)),
         Type::Literal(Literal::Bool(false)),
     ])
+}
+
+fn holds_trivially(relation: &Relation<Type>) -> bool {
+    relation.sub_type == relation.super_type
+        || matches!(relation.sub_type, Type::Any | Type::Bot)
+        || matches!(relation.super_type, Type::Any | Type::Void | Type::Top)
 }
 
 fn method_failure(error: FailureError, relation: impl Into<AnyRelation>) -> Rc<SubtypingResult> {
@@ -394,13 +401,11 @@ impl<'builder> Check<'builder> {
         if self.assumptions_size()? > abort_limit() {
             return Ok(SubtypingResult::failure(relation, FailureError::LoopAbort));
         }
-        let key = CacheKey {
-            relation: relation.clone(),
-            self_type: self.state.self_type.borrow().clone(),
-            instance_type: self.state.instance_type.borrow().clone(),
-            class_type: self.state.class_type.borrow().clone(),
-            bounds: self.cache_bounds(&relation),
-        };
+        let caches_only_success = self.builder.steep_version >= SteepVersion::Version2_2_0;
+        if caches_only_success && holds_trivially(&relation) {
+            return Ok(SubtypingResult::success(relation));
+        }
+        let key = self.cache_key(&relation);
         if let Some(cached) = self.state.cache.get(&key) {
             let mut variables = relation.sub_type.free_variables();
             relation.super_type.collect_free_variables(&mut variables);
@@ -419,8 +424,35 @@ impl<'builder> Check<'builder> {
             return Ok(SubtypingResult::success(relation));
         }
         let result = self.push_assumption(&relation, || self.check_type0(relation.clone()))?;
-        self.state.cache.insert(key, result.clone());
+        let cached = if caches_only_success && result.is_success() {
+            SubtypingResult::success(relation)
+        } else {
+            result.clone()
+        };
+        self.state.cache.insert(key, cached);
         Ok(result)
+    }
+
+    fn cache_key(&self, relation: &Relation<Type>) -> CacheKey {
+        let shares_between_contexts = self.builder.steep_version >= SteepVersion::Version2_2_0
+            && !relation.sub_type.depends_on_context()
+            && !relation.super_type.depends_on_context();
+        if shares_between_contexts {
+            return CacheKey {
+                relation: relation.clone(),
+                self_type: None,
+                instance_type: None,
+                class_type: None,
+                bounds: Vec::new(),
+            };
+        }
+        CacheKey {
+            relation: relation.clone(),
+            self_type: self.state.self_type.borrow().clone(),
+            instance_type: self.state.instance_type.borrow().clone(),
+            class_type: self.state.class_type.borrow().clone(),
+            bounds: self.cache_bounds(relation),
+        }
     }
 
     fn sorted_by_hole_path<'a>(&self, types: &'a [Type]) -> Result<Vec<&'a Type>, RbsError> {
@@ -607,6 +639,13 @@ impl<'builder> Check<'builder> {
             return Ok(any.finish());
         }
         if let Type::Union(super_types) = super_type {
+            if self.builder.steep_version >= SteepVersion::Version2_2_0
+                && matches!(sub_type, Type::Literal(_))
+                && !super_type.depends_on_context()
+                && super_types.contains(sub_type)
+            {
+                return Ok(SubtypingResult::success(relation));
+            }
             let mut any = Any::new(relation.clone());
             for super_type in self.sorted_by_hole_path(super_types)? {
                 let member = Relation::new(sub_type.clone(), super_type.clone());

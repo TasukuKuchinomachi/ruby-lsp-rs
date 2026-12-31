@@ -200,11 +200,7 @@ fn automatically_detects_active_overload() {
             7,
             "step(limit = <default>, step = <default>, &<anonymous block>)",
         ),
-        (
-            "5.step(1)\n",
-            8,
-            "step(limit = <default>, step = <default>, &<anonymous block>)",
-        ),
+        ("5.step(1)\n", 8, "step(limit, by:, &<anonymous block>)"),
         (
             "5.step(to: 5)\n",
             8,

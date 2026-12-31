@@ -1,0 +1,7 @@
+class Pair[X, Z < X]
+  def first: () -> X
+end
+
+class Pair[A, B < A]
+  def last: () -> B
+end

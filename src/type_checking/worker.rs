@@ -24,6 +24,7 @@ use steep::services::goto_service::{GotoLocation, GotoService, each_type_name};
 use steep::services::hover_provider::content_for;
 use steep::services::signature_help_provider::{SignatureHelpError, SignatureHelpProvider};
 use steep::services::type_check_service::{TypeCheckService, type_check_inferring};
+use steep::signature::diagnostic::Diagnostic as SignatureDiagnostic;
 use steep::source::Source;
 use steep::steep_gem;
 use steep::steep_version::SteepVersion;
@@ -579,7 +580,7 @@ impl Worker {
         let steep_version = loaded.steep_version;
         let service = &mut loaded.service;
         let is_ruby = relative_path.extension().is_some_and(|extension| extension == "rb");
-        let mut diagnostics: Vec<expectations::Diagnostic> = Vec::new();
+        let mut diagnostics: Vec<LocatedDiagnostic> = Vec::new();
         let text = if is_ruby {
             let project = &service.project;
             if project.target_for_source_path(&relative_path).is_none()
@@ -592,13 +593,17 @@ impl Worker {
                     .typecheck_source(&relative_path)
                     .ok()
                     .flatten()
-                    .unwrap_or_default(),
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(LocatedDiagnostic::of_ruby),
             );
             if let Some(target) = service.project.target_for_inline_source_path(&relative_path).cloned() {
                 diagnostics.extend(
                     service
                         .validate_signature(&relative_path, &target.name)
-                        .unwrap_or_default(),
+                        .unwrap_or_default()
+                        .iter()
+                        .filter_map(|diagnostic| LocatedDiagnostic::of_signature(diagnostic, steep_version)),
                 );
             }
             service
@@ -612,8 +617,15 @@ impl Worker {
                 return None;
             }
             for target in targets {
-                for diagnostic in service.validate_signature(&relative_path, &target).unwrap_or_default() {
-                    if !diagnostics.contains(&diagnostic) {
+                let target_diagnostics = service.validate_signature(&relative_path, &target).unwrap_or_default();
+                for diagnostic in target_diagnostics
+                    .iter()
+                    .filter_map(|diagnostic| LocatedDiagnostic::of_signature(diagnostic, steep_version))
+                {
+                    let is_reported = diagnostics
+                        .iter()
+                        .any(|reported| reported.diagnostic == diagnostic.diagnostic);
+                    if !is_reported {
                         diagnostics.push(diagnostic);
                     }
                 }
@@ -627,10 +639,33 @@ impl Worker {
         };
         let text = normalized_text(&text);
         let line_index = LineIndex::new(text.as_bytes(), encoding);
+        let project = &service.project;
         Some(
             diagnostics
                 .iter()
-                .map(|diagnostic| diagnostic_value(diagnostic, &line_index, &text, steep_version))
+                .map(|located| {
+                    let mut value = diagnostic_value(&located.diagnostic, &line_index, &text, steep_version);
+                    if !located.related_locations.is_empty() {
+                        value["relatedInformation"] = json!(
+                            located
+                                .related_locations
+                                .iter()
+                                .map(|location| {
+                                    let link = rbs_location_link(
+                                        &project.absolute_path(Path::new(location.name())),
+                                        location,
+                                        encoding,
+                                    );
+                                    json!({
+                                        "location": { "uri": link.target_uri, "range": link.target_range },
+                                        "message": located.related_location_message,
+                                    })
+                                })
+                                .collect::<Vec<Value>>()
+                        );
+                    }
+                    value
+                })
                 .collect(),
         )
     }
@@ -964,6 +999,35 @@ fn position_of_line_and_character(line_index: &LineIndex<'_>, text: &str, line: 
     let line_text = &text[line_start..line_index.line_end(line)];
     let byte_column: usize = line_text.chars().take(character as usize).map(char::len_utf8).sum();
     line_index.position_of_offset(line_start + byte_column)
+}
+
+struct LocatedDiagnostic {
+    diagnostic: expectations::Diagnostic,
+    related_locations: Vec<RbsLocation>,
+    related_location_message: String,
+}
+
+impl LocatedDiagnostic {
+    fn of_ruby(diagnostic: expectations::Diagnostic) -> LocatedDiagnostic {
+        LocatedDiagnostic {
+            diagnostic,
+            related_locations: Vec::new(),
+            related_location_message: String::new(),
+        }
+    }
+
+    fn of_signature(diagnostic: &SignatureDiagnostic, steep_version: SteepVersion) -> Option<LocatedDiagnostic> {
+        let related_locations = if steep_version >= SteepVersion::Version2_2_0 {
+            diagnostic.related_locations.clone()
+        } else {
+            Vec::new()
+        };
+        Some(LocatedDiagnostic {
+            diagnostic: diagnostic.to_expectation()?,
+            related_locations,
+            related_location_message: diagnostic.related_location_message.clone(),
+        })
+    }
 }
 
 fn severity_number(severity: &str) -> u8 {

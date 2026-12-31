@@ -175,21 +175,17 @@ impl ClassEntry {
             };
             for self_type in declaration.self_types() {
                 let self_type = match &substitution {
-                    Some(substitution) => ModuleSelf {
-                        args: self_type
-                            .args
-                            .iter()
+                    Some(substitution) => self_type.map(TypeName::clone, |args| {
+                        args.iter()
                             .map(|arg| arg.substitute(substitution))
-                            .collect(),
-                        ..self_type.clone()
-                    },
+                            .collect()
+                    }),
                     None => self_type.clone(),
                 };
                 let duplicated = self_types.iter().any(|other| {
-                    other.name == self_type.name
-                        && other.args == self_type.args
+                    other.same_type(&self_type)
                         && (rbs_version.deduplicates_module_self_types_with_locations()
-                            || (other.location.is_none() && self_type.location.is_none()))
+                            || (other.location().is_none() && self_type.location().is_none()))
                 });
                 if !duplicated {
                     self_types.push(self_type);
@@ -548,7 +544,7 @@ impl Environment {
                 .chain(self.type_alias_declarations.keys())
                 .chain(self.interface_declarations.keys()),
         );
-        UseMap::build(&table, directives)
+        UseMap::build(&table, directives, self.rbs_version)
     }
 
     pub fn resolve_type_names(&self, jobs: usize) -> Result<Environment, String> {
@@ -561,7 +557,7 @@ impl Environment {
                 .chain(self.interface_declarations.keys()),
         );
         let sources = map_in_parallel(&self.sources, jobs, |source| {
-            let map = UseMap::build(&table, &source.directives)?;
+            let map = UseMap::build(&table, &source.directives, self.rbs_version)?;
             let declaration_resolver = DeclarationResolver {
                 resolver: &resolver,
                 map: &map,
@@ -613,7 +609,11 @@ pub struct UseMap {
 }
 
 impl UseMap {
-    fn build(table: &UseTable, directives: &[Directive]) -> Result<UseMap, String> {
+    fn build(
+        table: &UseTable,
+        directives: &[Directive],
+        rbs_version: RbsVersion,
+    ) -> Result<UseMap, String> {
         let mut use_map = UseMap::default();
         for Directive::Use(clauses, _) in directives {
             for clause in clauses {
@@ -631,11 +631,13 @@ impl UseMap {
                             absolute: true,
                             path: namespace.path.clone(),
                         };
-                        let children = table
-                            .children
-                            .get(&namespace)
-                            .ok_or_else(|| format!("key not found: {namespace}"))?;
-                        for child in children {
+                        let children = table.children.get(&namespace);
+                        if children.is_none()
+                            && !rbs_version.ignores_wildcard_use_of_empty_namespace()
+                        {
+                            return Err(format!("key not found: {namespace}"));
+                        }
+                        for child in children.into_iter().flatten() {
                             use_map.map.insert(child.name.clone(), child.clone());
                         }
                     }
@@ -691,7 +693,7 @@ pub fn rename_type_parameters(
         .zip(new_names)
         .map(|(parameter, new_name)| TypeParameter {
             name: new_name.clone(),
-            ..parameter.substitute(&substitution)
+            ..parameter.substitute(&substitution, rbs_version)
         })
         .collect()
 }
@@ -699,6 +701,7 @@ pub fn rename_type_parameters(
 pub struct TypeNameResolver {
     all_names: HashSet<TypeName>,
     aliases: HashMap<TypeName, (TypeName, Context)>,
+    rbs_version: RbsVersion,
 }
 
 impl TypeNameResolver {
@@ -717,7 +720,11 @@ impl TypeNameResolver {
                 )
             })
             .collect();
-        TypeNameResolver { all_names, aliases }
+        TypeNameResolver {
+            all_names,
+            aliases,
+            rbs_version: environment.rbs_version,
+        }
     }
 
     fn has_type_name(&self, name: &TypeName) -> Option<TypeName> {
@@ -736,7 +743,11 @@ impl TypeNameResolver {
             return self.resolve_namespace(type_name, context, &mut HashSet::default());
         }
         if type_name.namespace.is_empty() {
-            return self.resolve_type_name(&type_name.name, context);
+            let resolves_in_context = !type_name.is_absolute()
+                || !self.rbs_version.resolves_absolute_names_without_context();
+            return resolves_in_context
+                .then(|| self.resolve_type_name(&type_name.name, context))
+                .flatten();
         }
         let namespace = self.resolve_namespace(
             &type_name.namespace.to_type_name(),
@@ -923,11 +934,11 @@ impl DeclarationResolver<'_> {
                     self_types: module
                         .self_types
                         .iter()
-                        .map(|self_type| ModuleSelf {
-                            name: self.absolute_type_name(&self_type.name, &inner_context),
-                            args: self.absolute_types(&self_type.args, &inner_context),
-                            location: self_type.location.clone(),
-                            name_location: self_type.name_location.clone(),
+                        .map(|self_type| {
+                            self_type.map(
+                                |name| self.absolute_type_name(name, &inner_context),
+                                |args| self.absolute_types(args, &inner_context),
+                            )
                         })
                         .collect(),
                     members: self.resolve_members(&module.members, &inner_context, &inner_prefix),

@@ -1,0 +1,16 @@
+type circle = { type: :circle, radius: Integer }
+type square = { type: :square, side: Integer }
+type shape = circle | square
+type blank = { type: nil, note: String }
+type loose = { type: String, any: Integer }
+type maybe = { ?type: :maybe, value: Integer }
+
+class Area
+  def by_if: (circle | square) -> void
+  def by_alias: (shape) -> void
+  def by_case: (shape | blank) -> void
+  def by_truthiness: (circle | blank) -> void
+  def by_optional: (circle | maybe) -> void
+  def by_loose: (circle | loose) -> void
+  def by_assignment: (shape) -> void
+end

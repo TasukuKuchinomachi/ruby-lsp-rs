@@ -613,7 +613,10 @@ impl Parser<'_> {
         let mut names = Vec::new();
         for argument in &arguments {
             match argument.as_symbol_node() {
-                Some(symbol) => names.push(text(symbol.unescaped())),
+                Some(symbol) => {
+                    let name_location = symbol.value_loc().unwrap_or_else(|| symbol.location());
+                    names.push((text(symbol.unescaped()), self.location(&name_location)));
+                }
                 None => self.diagnostic(
                     DiagnosticKind::AttributeNonSymbolName,
                     range(&argument.location()),
@@ -671,7 +674,7 @@ impl Parser<'_> {
             _ => AttributeKind::Accessor,
         };
         let line = self.start_line(&location);
-        for name in names {
+        for (name, name_location) in names {
             self.insert_member(
                 line,
                 PendingMember::Member(Member::Attribute(Attribute {
@@ -683,7 +686,7 @@ impl Parser<'_> {
                     visibility: Some(Visibility::Public),
                     annotations: Vec::new(),
                     location: self.location(&location),
-                    name_location: None,
+                    name_location,
                     type_location: type_location.clone(),
                     comment: None,
                     declared_in_ruby: true,
@@ -887,7 +890,7 @@ impl<'pr> Visit<'pr> for Parser<'_> {
                         location,
                     }) => module.members.push((
                         self.lines.line(location.start),
-                        PendingMember::ModuleSelf(ModuleSelf {
+                        PendingMember::ModuleSelf(ModuleSelf::Instance {
                             name,
                             args: arguments,
                             location: self.range_location(location),

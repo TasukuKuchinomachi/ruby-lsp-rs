@@ -1,0 +1,45 @@
+---
+- file: b.rbs
+  diagnostics:
+  - range:
+      start:
+        line: 4
+        character: 2
+      end:
+        line: 4
+        character: 35
+    severity: ERROR
+    message: Non-overloading method definition of `items` in `::Foo` cannot be duplicated
+    code: RBS::DuplicatedMethodDefinition
+  - range:
+      start:
+        line: 8
+        character: 2
+      end:
+        line: 8
+        character: 19
+    severity: ERROR
+    message: Non-overloading method definition of `a` in `::Twice` cannot be duplicated
+    code: RBS::DuplicatedMethodDefinition
+  - range:
+      start:
+        line: 9
+        character: 2
+      end:
+        line: 9
+        character: 21
+    severity: ERROR
+    message: Non-overloading method definition of `a` in `::Twice` cannot be duplicated
+    code: RBS::DuplicatedMethodDefinition
+- file: c.rbs
+  diagnostics:
+  - range:
+      start:
+        line: 2
+        character: 2
+      end:
+        line: 2
+        character: 22
+    severity: ERROR
+    message: Non-overloading method definition of `a` in `::Twice` cannot be duplicated
+    code: RBS::DuplicatedMethodDefinition

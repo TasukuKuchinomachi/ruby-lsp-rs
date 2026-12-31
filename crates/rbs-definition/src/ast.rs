@@ -429,11 +429,91 @@ pub struct ClassDeclaration {
 }
 
 #[derive(Clone, Debug)]
-pub struct ModuleSelf {
-    pub name: TypeName,
-    pub args: Vec<Type>,
-    pub location: Option<Location>,
-    pub name_location: Option<Location>,
+pub enum ModuleSelf {
+    Instance {
+        name: TypeName,
+        args: Vec<Type>,
+        location: Option<Location>,
+        name_location: Option<Location>,
+    },
+    Singleton {
+        name: TypeName,
+        location: Option<Location>,
+        name_location: Option<Location>,
+    },
+}
+
+impl ModuleSelf {
+    pub fn name(&self) -> &TypeName {
+        match self {
+            ModuleSelf::Instance { name, .. } | ModuleSelf::Singleton { name, .. } => name,
+        }
+    }
+
+    pub fn location(&self) -> Option<&Location> {
+        match self {
+            ModuleSelf::Instance { location, .. } | ModuleSelf::Singleton { location, .. } => {
+                location.as_ref()
+            }
+        }
+    }
+
+    pub fn name_location(&self) -> Option<&Location> {
+        match self {
+            ModuleSelf::Instance { name_location, .. }
+            | ModuleSelf::Singleton { name_location, .. } => name_location.as_ref(),
+        }
+    }
+
+    pub fn map(
+        &self,
+        map_name: impl FnOnce(&TypeName) -> TypeName,
+        map_args: impl FnOnce(&[Type]) -> Vec<Type>,
+    ) -> ModuleSelf {
+        match self {
+            ModuleSelf::Instance {
+                name,
+                args,
+                location,
+                name_location,
+            } => ModuleSelf::Instance {
+                name: map_name(name),
+                args: map_args(args),
+                location: location.clone(),
+                name_location: name_location.clone(),
+            },
+            ModuleSelf::Singleton {
+                name,
+                location,
+                name_location,
+            } => ModuleSelf::Singleton {
+                name: map_name(name),
+                location: location.clone(),
+                name_location: name_location.clone(),
+            },
+        }
+    }
+
+    pub fn same_type(&self, other: &ModuleSelf) -> bool {
+        match (self, other) {
+            (
+                ModuleSelf::Instance { name, args, .. },
+                ModuleSelf::Instance {
+                    name: other_name,
+                    args: other_args,
+                    ..
+                },
+            ) => name == other_name && args == other_args,
+            (
+                ModuleSelf::Singleton { name, .. },
+                ModuleSelf::Singleton {
+                    name: other_name, ..
+                },
+            ) => name == other_name,
+            (ModuleSelf::Instance { .. }, ModuleSelf::Singleton { .. })
+            | (ModuleSelf::Singleton { .. }, ModuleSelf::Instance { .. }) => false,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -522,6 +602,20 @@ pub enum Declaration {
     Constant(Arc<ConstantDeclaration>),
     Global(Arc<GlobalDeclaration>),
     ClassAlias(Arc<AliasDeclaration>),
+}
+
+impl Declaration {
+    pub fn name_location(&self) -> Option<&Location> {
+        match self {
+            Declaration::Class(class) => class.name_location.as_ref(),
+            Declaration::Module(module) => module.name_location.as_ref(),
+            Declaration::Interface(interface) => interface.name_location.as_ref(),
+            Declaration::TypeAlias(alias) => alias.name_location.as_ref(),
+            Declaration::Constant(constant) => constant.name_location.as_ref(),
+            Declaration::Global(global) => global.name_location.as_ref(),
+            Declaration::ClassAlias(alias) => alias.new_name_location.as_ref(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

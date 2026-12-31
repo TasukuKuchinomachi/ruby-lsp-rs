@@ -1,0 +1,125 @@
+---
+- file: a.rb
+  diagnostics:
+  - range:
+      start:
+        line: 3
+        character: 45
+      end:
+        line: 3
+        character: 59
+    severity: ERROR
+    message: Type `(::Array[::Integer] | ::String)` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 5
+        character: 21
+      end:
+        line: 5
+        character: 35
+    severity: ERROR
+    message: Type `(::String | nil)` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 7
+        character: 48
+      end:
+        line: 7
+        character: 62
+    severity: ERROR
+    message: Type `(::String | ::Integer | ::Symbol)` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 9
+        character: 51
+      end:
+        line: 9
+        character: 65
+    severity: ERROR
+    message: Type `(::Array[::Integer] | ::String)` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 11
+        character: 48
+      end:
+        line: 11
+        character: 62
+    severity: ERROR
+    message: Type `([::Integer, ::Integer] | ::Symbol)` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 19
+        character: 4
+      end:
+        line: 19
+        character: 18
+    severity: ERROR
+    message: Type `(::Array[::Integer] | ::String)` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 23
+        character: 2
+      end:
+        line: 23
+        character: 14
+    severity: ERROR
+    message: |-
+      Cannot break with a value of type `::String` because type `::Symbol` is assumed
+        ::String <: ::Symbol
+          ::Object <: ::Symbol
+            ::BasicObject <: ::Symbol
+    code: Ruby::BreakTypeMismatch
+  - range:
+      start:
+        line: 24
+        character: 4
+      end:
+        line: 24
+        character: 18
+    severity: ERROR
+    message: Type `(::String | ::Symbol)` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 28
+        character: 2
+      end:
+        line: 28
+        character: 7
+    severity: ERROR
+    message: |-
+      Cannot break with a value of type `nil` because type `::Symbol` is assumed
+        nil <: ::Symbol
+    code: Ruby::BreakTypeMismatch
+  - range:
+      start:
+        line: 32
+        character: 0
+      end:
+        line: 32
+        character: 29
+    severity: ERROR
+    message: |-
+      Cannot assign a value of type `(::String | ::Integer)` to a variable of type `::String`
+        (::String | ::Integer) <: ::String
+          ::Integer <: ::String
+            ::Numeric <: ::String
+              ::Object <: ::String
+                ::BasicObject <: ::String
+    code: Ruby::IncompatibleAssignment
+  - range:
+      start:
+        line: 38
+        character: 7
+      end:
+        line: 38
+        character: 11
+    severity: ERROR
+    message: Type `(::Array[::String] | nil)` does not have method `size`
+    code: Ruby::NoMethod

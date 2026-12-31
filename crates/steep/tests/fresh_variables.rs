@@ -16,8 +16,6 @@ use steep::{
     type_construction::Checker,
 };
 
-const STEEP_VERSIONS: [SteepVersion; 2] = [SteepVersion::Version2_0_0, SteepVersion::Version2_1_0];
-
 fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
@@ -69,7 +67,7 @@ fn a_file_is_typed_the_same_after_the_checker_has_checked_other_files() {
     steep::ruby_exception::install_panic_hook();
     let Some(rbs_gem) = rbs_gem() else { return };
     let mut failures = Vec::new();
-    for steep_version in STEEP_VERSIONS {
+    for steep_version in SteepVersion::ALL {
         for directory in project_directories() {
             let steepfile =
                 fs::read_to_string(directory.join("Steepfile")).expect("the Steepfile is readable");
