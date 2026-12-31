@@ -1,0 +1,4 @@
+module Settings
+end
+
+Settings::LIMIT: Integer

@@ -1,0 +1,5 @@
+interface _Named
+  def name: () -> String
+end
+
+type greeting = String
