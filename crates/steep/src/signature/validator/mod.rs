@@ -763,14 +763,14 @@ impl<'builder> Validator<'builder> {
                 location: declaration.old_name_location.clone(),
             });
         }
-        let names_inline_aliases = self
+        let reports_deprecated_names = self
             .builder
             .steep_version
             .reports_deprecated_names_of_inline_aliases();
         let location_in_annotation = declaration
             .old_name_location_in_annotation
             .as_ref()
-            .filter(|_| names_inline_aliases);
+            .filter(|_| reports_deprecated_names);
         if let Some(location) = declaration
             .old_name_location
             .as_ref()

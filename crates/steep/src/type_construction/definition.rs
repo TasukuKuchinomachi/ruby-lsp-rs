@@ -2,9 +2,10 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use rbs_definition::{
-    ast::{ClassOrModule, Member, ModuleSelf, Namespace, TypeName, TypeNameKind},
+    ast::{ClassOrModule, Member, ModuleSelf, Namespace, Type as RbsType, TypeName, TypeNameKind},
     collections::IndexMap,
     definition_builder::Definition,
+    location::TypeLocation,
 };
 use steep_interface::{
     method_type::{
@@ -1605,13 +1606,21 @@ impl<'checker> TypeConstruction<'checker> {
                         types.push(match module_self {
                             ModuleSelf::Singleton { name, .. } => Type::Singleton(name),
                             ModuleSelf::Instance { name, args, .. } => {
-                                let factory = &self.builder().factory;
-                                let args = args.iter().map(|arg| factory.type_(arg)).collect();
-                                if name.kind() == TypeNameKind::Interface {
-                                    Type::Interface { name, args }
+                                let location = TypeLocation::default();
+                                let self_type = if name.kind() == TypeNameKind::Interface {
+                                    RbsType::Interface {
+                                        name,
+                                        args,
+                                        location,
+                                    }
                                 } else {
-                                    Type::NameInstance { name, args }
-                                }
+                                    RbsType::ClassInstance {
+                                        name,
+                                        args,
+                                        location,
+                                    }
+                                };
+                                self.builder().factory.type_(&self_type)
                             }
                         });
                     }
