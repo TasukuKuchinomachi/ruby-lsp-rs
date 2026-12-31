@@ -670,13 +670,27 @@ pub fn check_project(
     })
 }
 
+// Why not leave out the files that only `check "...", inline: true` matches here too: Steep
+// leaves them out of the expectations, and prints their diagnostics.
+pub fn to_printed_diagnostics(result: &CheckResult) -> Expectations {
+    expectations_of_files(&result.files)
+}
+
 pub fn to_expectations(result: &CheckResult) -> Expectations {
-    let mut expectations = Expectations::default();
     let all_files: HashSet<&PathBuf> = result.all_files.iter().collect();
-    for file in &result.files {
-        if !all_files.contains(&file.path) {
-            continue;
-        }
+    expectations_of_files(
+        result
+            .files
+            .iter()
+            .filter(|file| all_files.contains(&file.path)),
+    )
+}
+
+fn expectations_of_files<'files>(
+    files: impl IntoIterator<Item = &'files FileDiagnostics>,
+) -> Expectations {
+    let mut expectations = Expectations::default();
+    for file in files {
         let key = file.path.to_string_lossy().into_owned();
         expectations
             .diagnostics
