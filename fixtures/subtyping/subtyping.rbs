@@ -326,6 +326,7 @@ module SubtypingFixture
     def false_literal_super: (FalseClass) -> false
     def literal_super_failure: (Integer) -> 1
     def literal_same: (1) -> 1
+    def literal_in_union_with_variable: [X] (1) -> (X | 1)
     def literal_sub: (1) -> Integer
     def literal_sub_failure: (:name) -> String
     def nil_super: (NilClass) -> nil
@@ -351,5 +352,13 @@ module SubtypingFixture
     def generic_method_constraints: [X] (_GenericIdentity) -> _Mono
     def no_constraint: [X] (Integer) -> Integer
     def unknown_proc: [X] (^(Integer) -> X) -> ^(Integer) -> String
+  end
+
+  class FirstSelfRelations
+    def block_self: (^() { () [self: self] -> void } -> void) -> ^() { () [self: FirstSelfRelations] -> void } -> void
+  end
+
+  class SecondSelfRelations
+    def block_self: (^() { () [self: self] -> void } -> void) -> ^() { () [self: FirstSelfRelations] -> void } -> void
   end
 end

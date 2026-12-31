@@ -46,7 +46,8 @@ superclass and the self types too, and renames the bounds of renamed type parame
 accepts `singleton(C)` as the self type of a module, and rbs 4.4 rejects the type names that were not resolved.
 Each difference is a method of `RbsVersion` that tells what the version does, such as `aligns_super_class_arguments`, so
 the definition builders never compare versions. `SteepVersion` has the same kind of methods for `crates/steep-interface` and
-`crates/steep`.
+`crates/steep`. A new version behaves as the newest one until a method says otherwise, so the comparison with the real gems
+has to find what it changed.
 
 The signatures are parsed with the `ruby-rbs` crate, whose latest release, 0.3.0, has the parser of rbs 4.0. `parse.rs`
 replaces `singleton(` and `)` of a module self type with spaces before parsing it, and remembers where they were.

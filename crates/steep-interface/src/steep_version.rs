@@ -60,7 +60,7 @@ impl SteepVersion {
         self >= SteepVersion::Version2_1_0
     }
 
-    pub fn skips_goto_in_files_of_no_target(self) -> bool {
+    pub fn skips_inline_sources_in_ruby_definitions(self) -> bool {
         self >= SteepVersion::Version2_1_0
     }
 
@@ -74,10 +74,6 @@ impl SteepVersion {
 
     pub fn reports_type_names_left_unresolved(self) -> bool {
         self >= SteepVersion::Version2_2_0
-    }
-
-    pub fn requires_singleton_definitions_of_singleton_classes(self) -> bool {
-        self < SteepVersion::Version2_1_0
     }
 
     pub fn converts_tuples_with_to_ary(self) -> bool {
@@ -116,7 +112,7 @@ impl SteepVersion {
         self >= SteepVersion::Version2_2_0
     }
 
-    pub fn caches_only_subtyping_success(self) -> bool {
+    pub fn caches_subtyping_success_without_trace(self) -> bool {
         self >= SteepVersion::Version2_2_0
     }
 
@@ -128,6 +124,10 @@ impl SteepVersion {
         self >= SteepVersion::Version2_2_0
     }
 
+    pub fn jumps_from_for_loops_with_break(self) -> bool {
+        self >= SteepVersion::Version2_2_0
+    }
+
     pub fn includes_jump_values_in_types(self) -> bool {
         self >= SteepVersion::Version2_2_0
     }
@@ -136,7 +136,7 @@ impl SteepVersion {
         self >= SteepVersion::Version2_2_0
     }
 
-    pub fn checks_refined_types_of_pure_calls(self) -> bool {
+    pub fn prefers_narrower_return_types_of_pure_calls(self) -> bool {
         self >= SteepVersion::Version2_2_0
     }
 
