@@ -1,1 +1,13 @@
---- []
+---
+- file: a.rb
+  diagnostics:
+  - range:
+      start:
+        line: 3
+        character: 15
+      end:
+        line: 3
+        character: 19
+    severity: ERROR
+    message: Type `self` does not have method `body`
+    code: Ruby::NoMethod

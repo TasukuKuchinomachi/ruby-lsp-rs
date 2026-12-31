@@ -5,6 +5,11 @@ class Bar
   def annotated
     foo = Foo.new
 
+    def foo.other
+      other = nil #: instance
+      other.copy
+    end
+
     def foo.copy
       # @type return: Bar
       nil #: untyped

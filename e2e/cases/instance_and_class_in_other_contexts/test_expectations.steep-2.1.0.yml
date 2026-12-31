@@ -39,14 +39,45 @@
         line: 1
         character: 9
     severity: ERROR
+    message: Cannot find implementation of method `::Foo#other`
+    code: Ruby::MethodDefinitionMissing
+  - range:
+      start:
+        line: 1
+        character: 6
+      end:
+        line: 1
+        character: 9
+    severity: ERROR
     message: Cannot find implementation of method `::Foo#target`
     code: Ruby::MethodDefinitionMissing
   - range:
       start:
-        line: 19
+        line: 9
+        character: 14
+      end:
+        line: 9
+        character: 29
+    severity: ERROR
+    message: 'Assertion cannot hold: no relationship between inferred type (`nil`)
+      and asserted type (`instance`)'
+    code: Ruby::FalseAssertion
+  - range:
+      start:
+        line: 10
+        character: 12
+      end:
+        line: 10
+        character: 16
+    severity: ERROR
+    message: Type `::Bar` does not have method `copy`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 24
         character: 13
       end:
-        line: 19
+        line: 24
         character: 16
     severity: ERROR
     message: |-
@@ -58,10 +89,10 @@
     code: Ruby::IncompatibleArgumentForwarding
   - range:
       start:
-        line: 26
+        line: 31
         character: 15
       end:
-        line: 26
+        line: 31
         character: 30
     severity: ERROR
     message: 'Assertion cannot hold: no relationship between inferred type (`nil`)
@@ -69,20 +100,20 @@
     code: Ruby::FalseAssertion
   - range:
       start:
-        line: 27
+        line: 32
         character: 13
       end:
-        line: 27
+        line: 32
         character: 27
     severity: ERROR
     message: Type `::Foo` does not have method `no_such_method`
     code: Ruby::NoMethod
   - range:
       start:
-        line: 34
+        line: 39
         character: 15
       end:
-        line: 34
+        line: 39
         character: 30
     severity: ERROR
     message: 'Assertion cannot hold: no relationship between inferred type (`nil`)
@@ -90,20 +121,20 @@
     code: Ruby::FalseAssertion
   - range:
       start:
-        line: 35
+        line: 40
         character: 13
       end:
-        line: 35
+        line: 40
         character: 27
     severity: ERROR
     message: Type `::Foo` does not have method `no_such_method`
     code: Ruby::NoMethod
   - range:
       start:
-        line: 42
+        line: 47
         character: 13
       end:
-        line: 42
+        line: 47
         character: 28
     severity: ERROR
     message: 'Assertion cannot hold: no relationship between inferred type (`nil`)
@@ -111,20 +142,20 @@
     code: Ruby::FalseAssertion
   - range:
       start:
-        line: 43
+        line: 48
         character: 11
       end:
-        line: 43
+        line: 48
         character: 25
     severity: ERROR
     message: Type `::Box[T]` does not have method `no_such_method`
     code: Ruby::NoMethod
   - range:
       start:
-        line: 48
+        line: 53
         character: 11
       end:
-        line: 48
+        line: 53
         character: 26
     severity: ERROR
     message: 'Assertion cannot hold: no relationship between inferred type (`nil`)
@@ -132,20 +163,20 @@
     code: Ruby::FalseAssertion
   - range:
       start:
-        line: 49
+        line: 54
         character: 9
       end:
-        line: 49
+        line: 54
         character: 23
     severity: ERROR
     message: Type `::Box[T]` does not have method `no_such_method`
     code: Ruby::NoMethod
   - range:
       start:
-        line: 56
+        line: 61
         character: 11
       end:
-        line: 56
+        line: 61
         character: 26
     severity: ERROR
     message: 'Assertion cannot hold: no relationship between inferred type (`nil`)
@@ -153,10 +184,10 @@
     code: Ruby::FalseAssertion
   - range:
       start:
-        line: 57
+        line: 62
         character: 9
       end:
-        line: 57
+        line: 62
         character: 23
     severity: ERROR
     message: Type `(::Object & ::Mod)` does not have method `no_such_method`

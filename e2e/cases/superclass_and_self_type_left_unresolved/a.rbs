@@ -1,5 +1,6 @@
 module Library
   class Comment
+    def body: () -> String
   end
 end
 
@@ -11,5 +12,6 @@ module Parser
   end
 
   module SelfType : Library::Comment
+    def read: () -> String
   end
 end

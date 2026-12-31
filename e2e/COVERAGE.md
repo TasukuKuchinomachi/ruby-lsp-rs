@@ -117,7 +117,7 @@ smoke test で確かめられていても、smoke test が確かめていない�
 | `RBS::UnknownMethodAlias` | smoke `diagnostics-rbs` |
 | `RBS::DuplicatedMethodDefinition` | smoke `diagnostics-rbs`（e2e `duplicated_method_of_included_interface` で、include した interface のメソッドとの重複を補強） |
 | `RBS::RecursiveAlias` | smoke `diagnostics-rbs` |
-| `RBS::RecursiveAncestor` | smoke `diagnostics-rbs` |
+| `RBS::RecursiveAncestor` | smoke `diagnostics-rbs`（e2e `recursion_through_singleton_self_type` で、`singleton(C)` の self type を通る循環を補強） |
 | `RBS::SuperclassMismatch` | smoke `diagnostics-rbs`（e2e `renamed_type_parameters_in_superclass` で、型引数の名前を変えて開き直したときに rbs 4.1.x だけが出すことを補強） |
 | `RBS::GenericParameterMismatch` | smoke `diagnostics-rbs`（e2e `renamed_type_parameters_in_bounds` で、型引数の名前を変えて開き直したときに rbs 4.1.x だけが出すことを補強） |
 | `RBS::InvalidVarianceAnnotation` | smoke `diagnostics-rbs` |
@@ -134,7 +134,7 @@ smoke test で確かめられていても、smoke test が確かめていない�
 | `RBS::CyclicClassAliasDefinitionError` | e2e `cyclic_class_alias_definition` |
 | `RBS::TypeParamDefaultReferenceError` | e2e `type_parameter_default_reference_error` |
 | `RBS::UnsatisfiableGenericsDefaultType` | e2e `unsatisfiable_generics_default_type` |
-| `RBS::DeprecatedTypeName` | e2e `deprecated_type_name`、`type_arguments_and_deprecation_of_ancestors`（開き直したクラス、superclass、include）、`type_arguments_and_deprecation_of_members`（extend、prepend、self type、クラスの別名）、`inline_class_alias_of_deprecated_class` |
+| `RBS::DeprecatedTypeName` | e2e `deprecated_type_name`、`type_arguments_and_deprecation_of_ancestors`（開き直したクラス、superclass、include）、`type_arguments_and_deprecation_of_members`（extend、prepend、self type、クラスの別名）、`inline_class_alias_of_deprecated_class`、`inline_class_reopening_deprecated_class` |
 | `RBS::InlineDiagnostic` | e2e `inline_diagnostic`（未使用の注釈、トップレベルのメソッド定義、注釈の構文エラー） |
 | `RBS::UnexpectedError` | 対象外。Steep や rbs の不具合でだけ出る |
 | `RBS::VariableDuplicationError` | 対象外。`InstanceVariableDuplicationError` と `ClassInstanceVariableDuplicationError` の親クラスで、これ自体は出ない |
@@ -318,8 +318,8 @@ smoke test で確かめられていても、smoke test が確かめていない�
 | `collection_config` | e2e `rbs_collection_with_custom_config_path` |
 | `stdlib_path` | 対象外。core と stdlib の場所を環境ごとの絶対パスで指定する設定で、ケースに固定できない |
 | git の source を使う rbs collection | e2e `rbs_collection_with_git_source` |
-| 別の target が library として読み込む signature | e2e `signature_loaded_as_library` |
-| 型引数の名前を変えて開き直したときの上限と既定値 | e2e `renamed_type_parameter_as_bound` |
+| library として読み込む signature | e2e `signature_loaded_as_library`、`signature_loaded_as_library_of_its_target` |
+| 型引数の名前を変えて開き直したときの上限と既定値 | e2e `renamed_type_parameter_as_bound`、`renamed_type_parameter_as_default` |
 
 ## `steep check` では確かめられないもの
 
@@ -347,4 +347,4 @@ smoke test で確かめられていても、smoke test が確かめていない�
 | `steep check` では確かめられないもの | 8 | 0 | 0 | 8 |
 | 合計 | 255 | 117 | 121 | 17 |
 
-`cases/` には 158 のケースがあります。1 つのケースが複数の項目を確かめることがあるので、ケースの数と e2e の項目数は一致しません。
+`cases/` には 162 のケースがあります。1 つのケースが複数の項目を確かめることがあるので、ケースの数と e2e の項目数は一致しません。

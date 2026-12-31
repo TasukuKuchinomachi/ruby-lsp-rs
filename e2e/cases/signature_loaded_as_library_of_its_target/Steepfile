@@ -1,0 +1,16 @@
+target :foo do
+  check "foo.rb"
+  signature "repository/foo/0"
+
+  repo_path "repository"
+  library "foo"
+
+  configure_code_diagnostics(Steep::Diagnostic::Ruby.all_error)
+end
+
+target :app do
+  check "app.rb"
+  signature "app.rbs"
+
+  configure_code_diagnostics(Steep::Diagnostic::Ruby.all_error)
+end

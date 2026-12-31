@@ -1,0 +1,13 @@
+---
+- file: a.rbs
+  diagnostics:
+  - range:
+      start:
+        line: 4
+        character: 0
+      end:
+        line: 6
+        character: 3
+    severity: ERROR
+    message: Different generic parameters are specified across definitions of `::Default`
+    code: RBS::GenericParameterMismatch

@@ -1,0 +1,15 @@
+%a{deprecated} class Old
+end
+
+module OfOld : singleton(Old)
+end
+
+module Finders : singleton(Model)
+end
+
+class Base
+  extend Finders
+end
+
+class Model < Base
+end

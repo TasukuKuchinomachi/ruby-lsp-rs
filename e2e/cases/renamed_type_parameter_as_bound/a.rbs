@@ -5,10 +5,3 @@ end
 class Pair[A, B < A]
   def last: () -> B
 end
-
-class Default[X, Y = X]
-end
-
-class Default[A, B = A]
-  def pair: () -> [A, B]
-end

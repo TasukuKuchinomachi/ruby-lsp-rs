@@ -1,0 +1,43 @@
+---
+- file: a.rb
+  diagnostics:
+  - range:
+      start:
+        line: 1
+        character: 6
+      end:
+        line: 1
+        character: 9
+    severity: ERROR
+    message: The constant is deprecated
+    code: Ruby::DeprecatedReference
+  - range:
+      start:
+        line: 4
+        character: 12
+      end:
+        line: 4
+        character: 15
+    severity: WARNING
+    message: Type `::Old` is deprecated
+    code: RBS::DeprecatedTypeName
+  - range:
+      start:
+        line: 8
+        character: 2
+      end:
+        line: 8
+        character: 18
+    severity: WARNING
+    message: Type `::OldMixin` is deprecated
+    code: RBS::DeprecatedTypeName
+  - range:
+      start:
+        line: 8
+        character: 10
+      end:
+        line: 8
+        character: 18
+    severity: ERROR
+    message: The constant is deprecated
+    code: Ruby::DeprecatedReference

@@ -502,7 +502,7 @@ fn run_test_case(checker: &Checker, test_case: &TestCase) -> TestResult {
         test_case.expectations_file_name(checker.steep_version, &checker.rbs_release);
     let expectations_path = test_case.directory.join(&expectations_file_name);
     if !expectations_path.is_file() {
-        return report_failure(test_case, &format!("    no {expectations_file_name}"));
+        return report_failure(test_case, &format!("    no {expectations_file_name}\n"));
     }
     let (expected, expectations_argument, temporary_path) = match prepare_expectations(
         checker,
