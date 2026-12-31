@@ -1,8 +1,9 @@
 use std::path::Path;
 
 use rbs_definition::{
-    ast::{ClassDeclaration, Declaration, TypeName},
+    ast::{ClassDeclaration, Declaration, Member, TypeName},
     environment::ConstantEntry,
+    rbs_version::RbsVersion,
 };
 
 use crate::{
@@ -294,12 +295,13 @@ impl TargetLookup<'_> {
             else {
                 continue;
             };
+            let rbs_version = signatures.environment.rbs_version;
             // Why not push every declaration: the index of Steep is a set.
             let mut declarations_of_target: Vec<&Declaration> = Vec::new();
             for declaration in signatures.rbs_index().type_declarations(name) {
                 if !declarations_of_target
                     .iter()
-                    .any(|existing| is_same_element(existing, declaration))
+                    .any(|existing| is_same_element(existing, declaration, rbs_version))
                 {
                     declarations_of_target.push(declaration);
                 }
@@ -324,9 +326,17 @@ fn unique(locations: Vec<GotoLocation>) -> Vec<GotoLocation> {
     unique
 }
 
-// Why not compare the members: a method has no hash of its own in rbs, so Steep takes the
-// declarations with members as different elements, even when they are the same declaration.
-fn is_same_element(left: &Declaration, right: &Declaration) -> bool {
+// Why not take a method as equal to the same method: its types have no hash of their own in rbs,
+// so the set of Steep keeps every declaration that has one. The declarations of inline RBS have
+// no equality in rbs either.
+fn is_same_element(left: &Declaration, right: &Declaration, rbs_version: RbsVersion) -> bool {
+    let has_same_members = |left: &[Member], right: &[Member]| {
+        left.len() == right.len()
+            && left
+                .iter()
+                .zip(right)
+                .all(|(left, right)| is_same_member(left, right, rbs_version))
+    };
     match (left, right) {
         (Declaration::Class(left), Declaration::Class(right)) => {
             let super_class_of = |class: &ClassDeclaration| {
@@ -335,32 +345,60 @@ fn is_same_element(left: &Declaration, right: &Declaration) -> bool {
                     .as_ref()
                     .map(|super_class| (super_class.name.clone(), super_class.args.clone()))
             };
-            left.members.is_empty()
-                && right.members.is_empty()
+            !(left.declared_in_ruby || right.declared_in_ruby)
+                && left.name == right.name
                 && left.type_parameters == right.type_parameters
                 && super_class_of(left) == super_class_of(right)
+                && has_same_members(&left.members, &right.members)
         }
         (Declaration::Module(left), Declaration::Module(right)) => {
-            left.members.is_empty()
-                && right.members.is_empty()
-                && left.type_parameters == right.type_parameters
-                && left.self_types.len() == right.self_types.len()
+            let has_same_self_types = left.self_types.len() == right.self_types.len()
                 && left
                     .self_types
                     .iter()
                     .zip(&right.self_types)
-                    .all(|(left, right)| left.same_type(right))
-        }
-        (Declaration::Interface(left), Declaration::Interface(right)) => {
-            left.members.is_empty()
-                && right.members.is_empty()
+                    .all(|(left, right)| left.same_type(right));
+            let compares_self_types = left.self_types.is_empty()
+                || rbs_version.deduplicates_module_self_types_with_locations();
+            !(left.declared_in_ruby || right.declared_in_ruby)
+                && left.name == right.name
                 && left.type_parameters == right.type_parameters
+                && compares_self_types
+                && has_same_self_types
+                && has_same_members(&left.members, &right.members)
         }
-        (Declaration::TypeAlias(left), Declaration::TypeAlias(right)) => {
-            left.type_parameters == right.type_parameters && left.type_ == right.type_
+        _ => false,
+    }
+}
+
+fn is_same_member(left: &Member, right: &Member, rbs_version: RbsVersion) -> bool {
+    match (left, right) {
+        (Member::Attribute(left), Member::Attribute(right)) => {
+            left.attribute_kind == right.attribute_kind
+                && left.name == right.name
+                && left.type_ == right.type_
+                && left.instance_variable == right.instance_variable
+                && left.kind == right.kind
+                && left.visibility == right.visibility
         }
-        (Declaration::ClassAlias(left), Declaration::ClassAlias(right)) => {
-            left.kind == right.kind && left.old_name == right.old_name
+        (Member::Alias(left), Member::Alias(right)) => {
+            left.new_name == right.new_name
+                && left.old_name == right.old_name
+                && left.kind == right.kind
+        }
+        (Member::Mixin(left), Member::Mixin(right)) => {
+            left.mixin_kind == right.mixin_kind
+                && left.name == right.name
+                && left.args == right.args
+        }
+        (Member::Variable(left), Member::Variable(right)) => {
+            left.variable_kind == right.variable_kind
+                && left.name == right.name
+                && left.type_ == right.type_
+        }
+        (Member::Visibility(left), Member::Visibility(right)) => left == right,
+        (Member::Declaration(left), Member::Declaration(right)) => {
+            is_same_element(left, right, rbs_version)
         }
         _ => false,
     }
