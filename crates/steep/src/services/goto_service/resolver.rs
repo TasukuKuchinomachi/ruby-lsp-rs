@@ -104,7 +104,7 @@ impl Goto for GotoResolver<'_> {
 
 impl GotoResolver<'_> {
     fn queries(&self, path: &Path, position: usize) -> Result<Vec<Query>, GotoError> {
-        Ok(unique_queries(last_names(
+        Ok(unique_queries(last_type_name(
             self.query_finder.queries_at(path, position)?,
         )))
     }
@@ -250,22 +250,18 @@ impl GotoResolver<'_> {
     }
 }
 
-// Why not keep the names of every target: Steep has one place for a constant and one for a
-// type name, and each target that loads the signature file overwrites them.
-fn last_names(queries: Vec<Query>) -> Vec<Query> {
-    let last_constant = queries
-        .iter()
-        .rposition(|query| matches!(query, Query::Constant { .. }));
-    let last_type_name = queries
+// Why not keep the type names of every target: Steep has one place for a type name, and each
+// target that loads the signature file overwrites it.
+fn last_type_name(queries: Vec<Query>) -> Vec<Query> {
+    let last_index = queries
         .iter()
         .rposition(|query| matches!(query, Query::TypeName { .. }));
     queries
         .into_iter()
         .enumerate()
         .filter(|(index, query)| match query {
-            Query::Constant { .. } => last_constant == Some(*index),
-            Query::TypeName { .. } => last_type_name == Some(*index),
-            Query::Method { .. } => true,
+            Query::TypeName { .. } => last_index == Some(*index),
+            Query::Constant { .. } | Query::Method { .. } => true,
         })
         .map(|(_, query)| query)
         .collect()
