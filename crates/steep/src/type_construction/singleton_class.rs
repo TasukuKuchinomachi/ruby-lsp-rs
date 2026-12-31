@@ -72,12 +72,6 @@ impl<'checker> TypeConstruction<'checker> {
             defined_instance_methods: Rc::default(),
             defined_module_methods: Rc::default(),
         };
-        if self
-            .steep_version()
-            .requires_singleton_definitions_of_singleton_classes()
-        {
-            or_raise(definition_builder.build_singleton(&module_context.class_name));
-        }
         let mut type_env = TypeEnv::new(self.context.type_env.constant_env.clone());
         self.import_globals(&mut type_env);
         for (name, type_) in &annotations.const_types {

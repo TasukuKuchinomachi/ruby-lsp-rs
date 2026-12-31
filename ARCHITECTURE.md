@@ -45,7 +45,8 @@ the type parameters of a class or module declaration with those of the entry (`C
 superclass and the self types too, and renames the bounds of renamed type parameters (`AST::TypeParam.rename`).
 Each difference is a method of `RbsVersion` that tells what the version does, such as `aligns_super_class_arguments`, so
 the definition builders never compare versions. `SteepVersion` has the same kind of methods for `crates/steep-interface` and
-`crates/steep`.
+`crates/steep`. A new version behaves as the newest one until a method says otherwise, so the comparison with the real gems
+has to find what it changed.
 
 The server uses the services of `crates/steep` as Steep's language server uses them, through `src/type_checking/`:
 
