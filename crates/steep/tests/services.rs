@@ -11,7 +11,7 @@ use steep::{
     services::{
         completion_provider::{CompletionItem, ruby::Ruby},
         content_change::{ContentChange, Position},
-        goto_service::{GotoLocation, GotoService, QueryName, parse_name},
+        goto_service::{GotoLocation, QueryName, goto_of, parse_name},
         hover_provider::{HoverContent, content_for},
         signature_help_provider::SignatureHelpProvider,
         type_check_service::TypeCheckService,
@@ -239,7 +239,7 @@ fn goes_to_the_definitions_of_a_method_in_rbs_and_ruby() {
     }
     let path = Path::new("lib/main.rb");
     let position = position_of(&service, "lib/main.rb", "greet(");
-    let goto = GotoService::new(&service);
+    let goto = goto_of(&service);
 
     let definitions = goto
         .definition(path, position)
@@ -266,7 +266,7 @@ fn goes_to_the_definitions_of_a_queried_name() {
             .typecheck_source(&path)
             .expect("the file is checked");
     }
-    let goto = GotoService::new(&service);
+    let goto = goto_of(&service);
 
     let name = parse_name("Greeter#greet").expect("the name parses");
     let locations = goto.query_definition(&name).expect("the query succeeds");

@@ -815,6 +815,15 @@ impl TypeCheckService {
         self.source_files.contains_key(path) || self.source_target(path).is_some()
     }
 
+    pub fn steep_version(&self) -> SteepVersion {
+        self.signature_services
+            .values()
+            .next()
+            .and_then(|service| service.latest_signatures())
+            .map(|signatures| signatures.steep_version)
+            .unwrap_or_default()
+    }
+
     pub fn signature_file_targets(&self, path: &Path) -> Vec<String> {
         self.signature_services
             .iter()

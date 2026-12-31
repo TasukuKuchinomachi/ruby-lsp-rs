@@ -7,7 +7,7 @@ use services_dump::{Json, query_positions, rbs_location, ruby_range};
 use steep::{
     ruby::node::Buffer,
     services::{
-        goto_service::{GotoError, GotoLocation, GotoService},
+        goto_service::{GotoError, GotoLocation, goto_of},
         type_check_service::TypeCheckService,
     },
 };
@@ -56,7 +56,7 @@ fn main() -> ExitCode {
             }
         },
         |project, path, text, dump| {
-            let goto = GotoService::new(&project.service);
+            let goto = goto_of(&project.service);
             for query in query_positions(text) {
                 let results = [
                     ("definition", goto.definition(path, query.position)),

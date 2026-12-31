@@ -20,7 +20,7 @@ use steep::project::dsl;
 use steep::ruby::node::SourceRange;
 use steep::services::completion_provider::{CompletionError, CompletionItem, ConstantKind, rbs, ruby::Ruby};
 use steep::services::content_change::ContentChange;
-use steep::services::goto_service::{GotoLocation, GotoService, each_type_name};
+use steep::services::goto_service::{GotoLocation, each_type_name, goto_of};
 use steep::services::hover_provider::content_for;
 use steep::services::signature_help_provider::{SignatureHelpError, SignatureHelpProvider};
 use steep::services::type_check_service::{TypeCheckService, type_check_inferring};
@@ -779,7 +779,7 @@ impl Worker {
         };
         let Some(loaded) = &self.loaded else { return answer };
         let service = &loaded.service;
-        let goto = GotoService::new(service);
+        let goto = goto_of(service);
         let locations = match kind {
             GotoKind::Definition => goto.definition(&relative_path, offset),
             GotoKind::Implementation => goto.implementation(&relative_path, offset),
