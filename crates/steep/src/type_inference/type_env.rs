@@ -177,6 +177,28 @@ impl TypeEnv {
         env
     }
 
+    pub fn narrow_types(
+        &self,
+        local_variable_type: Option<(String, Type)>,
+        (pure_call_key, pure_call_type): (String, Type),
+    ) -> TypeEnv {
+        let mut env = self.clone();
+        if let Some((name, type_)) = local_variable_type {
+            ensure_local_variable_name(&name);
+            let enforced_type = self.enforced_type(&name);
+            env.local_variable_types
+                .insert(name, (type_, enforced_type));
+        }
+        let Some(pure) = env.pure_method_calls.get_mut(&pure_call_key) else {
+            ruby_exception::raise(RubyException::new(
+                "KeyError",
+                format!("key not found: {pure_call_key}"),
+            ));
+        };
+        pure.type_ = Some(pure_call_type);
+        env
+    }
+
     pub fn pin_local_variables(&self, names: Option<&[String]>) -> IndexMap<String, (Type, Type)> {
         let mut pinned = IndexMap::default();
         for (name, (type_, enforced)) in &self.local_variable_types {

@@ -10,7 +10,7 @@ use steep_interface::{
 use crate::{
     ruby::node::{Child, Node},
     ruby_exception,
-    type_construction::{Checker, convert_with_shape, is_instance_of, or_raise},
+    type_construction::{Checker, convert_with_shape, flatten_union, is_instance_of, or_raise},
     type_inference::{
         multiple_assignment::MultipleAssignment,
         type_env::{SPECIAL_LVAR_NAMES, TypeEnv, node_key},
@@ -47,6 +47,16 @@ impl Result {
         self.unreachable = true;
         self
     }
+}
+
+struct DiscriminatedMember {
+    type_: Type,
+    key_types: Option<Vec<Type>>,
+}
+
+struct RecordDiscriminant {
+    variable_name: String,
+    members: Vec<DiscriminatedMember>,
 }
 
 const TRUE: Type = Type::Literal(Literal::Bool(true));
@@ -322,18 +332,14 @@ impl<'checker> LogicTypeInterpreter<'checker> {
                         if let Some(truthy_type) = truthy_type {
                             truthy_result = Result::new(
                                 truthy_type.clone(),
-                                truthy_result
-                                    .env
-                                    .refine_types(&[], &[(node_key(node), truthy_type)]),
+                                self.refine_pure_call(&truthy_result.env, node, truthy_type),
                                 false,
                             );
                         }
                         if let Some(falsy_type) = falsy_type {
                             falsy_result = Result::new(
                                 falsy_type.clone(),
-                                falsy_result
-                                    .env
-                                    .refine_types(&[], &[(node_key(node), falsy_type)]),
+                                self.refine_pure_call(&falsy_result.env, node, falsy_type),
                                 false,
                             );
                         }
@@ -444,10 +450,11 @@ impl<'checker> LogicTypeInterpreter<'checker> {
             }
             "send" => {
                 if env.get_node(node).is_some() {
-                    (
-                        env.refine_types(&[], &[(node_key(node), truthy_type.clone())]),
-                        env.refine_types(&[], &[(node_key(node), falsy_type.clone())]),
-                    )
+                    let discriminant = self.record_discriminant(env, node);
+                    let refine = |type_: &Type| {
+                        self.refine_pure_call_with(env, node, type_.clone(), discriminant.as_ref())
+                    };
+                    (refine(truthy_type), refine(falsy_type))
                 } else {
                     (env.clone(), env.clone())
                 }
@@ -458,6 +465,136 @@ impl<'checker> LogicTypeInterpreter<'checker> {
             },
             _ => (env.clone(), env.clone()),
         }
+    }
+
+    pub fn refine_pure_call(&self, env: &TypeEnv, node: &Node, type_: Type) -> TypeEnv {
+        let discriminant = self.record_discriminant(env, node);
+        self.refine_pure_call_with(env, node, type_, discriminant.as_ref())
+    }
+
+    fn refine_pure_call_with(
+        &self,
+        env: &TypeEnv,
+        node: &Node,
+        type_: Type,
+        discriminant: Option<&RecordDiscriminant>,
+    ) -> TypeEnv {
+        let narrowed_receiver = discriminant.and_then(|discriminant| {
+            let narrowed = self.narrow_record_receiver(discriminant, &type_)?;
+            Some((discriminant.variable_name.clone(), narrowed))
+        });
+        env.narrow_types(narrowed_receiver, (node_key(node), type_))
+    }
+
+    fn record_discriminant(&self, env: &TypeEnv, node: &Node) -> Option<RecordDiscriminant> {
+        if !self
+            .checker
+            .builder
+            .steep_version
+            .narrows_record_unions_by_keys()
+            || node.child_symbol(1) != Some("[]")
+            || node.children.len() != 3
+        {
+            return None;
+        }
+        let receiver = node
+            .child_node(0)
+            .filter(|receiver| receiver.type_ == "lvar")?;
+        let key = node
+            .child_node(2)
+            .filter(|key_node| matches!(key_node.type_, "sym" | "str"))
+            .and_then(|key_node| Self::literal_of_value_node(key_node))?;
+        let variable_name = receiver.child_symbol(0)?;
+        if is_special_lvar_name(variable_name) {
+            return None;
+        }
+        let members = self.union_members(&env.get(variable_name)?, &[])?;
+        Some(RecordDiscriminant {
+            variable_name: variable_name.to_string(),
+            members: members
+                .into_iter()
+                .map(|type_| {
+                    let key_types = self.discriminant_key_types(&type_, &key);
+                    DiscriminatedMember { type_, key_types }
+                })
+                .collect(),
+        })
+    }
+
+    fn union_members(&self, type_: &Type, visited: &[TypeName]) -> Option<Vec<Type>> {
+        match type_ {
+            Type::Union(types) => Some(
+                types
+                    .iter()
+                    .flat_map(|member| {
+                        self.union_members(member, visited)
+                            .unwrap_or_else(|| vec![member.clone()])
+                    })
+                    .collect(),
+            ),
+            Type::Alias { name, .. } if !visited.contains(name) => {
+                let visited = [visited, std::slice::from_ref(name)].concat();
+                self.union_members(&self.checker.expand_alias(type_), &visited)
+            }
+            _ => None,
+        }
+    }
+
+    fn discriminant_key_types(&self, member: &Type, key: &Literal) -> Option<Vec<Type>> {
+        let Some(Type::Record(elements)) = self.checker.deep_expand_alias(member) else {
+            return None;
+        };
+        let element = elements.iter().find(|element| element.key == *key)?;
+        let key_types = self.expanded_union_types(&element.type_);
+        // Why not narrow by a key of another type: a member whose key is `String` may
+        // still have the tested value.
+        let is_discriminating = key_types
+            .iter()
+            .all(|type_| matches!(type_, Type::Literal(_) | Type::Nil));
+        is_discriminating.then(|| {
+            let missing_value = (!element.required).then_some(Type::Nil);
+            key_types.into_iter().chain(missing_value).collect()
+        })
+    }
+
+    fn narrow_record_receiver(
+        &self,
+        discriminant: &RecordDiscriminant,
+        type_: &Type,
+    ) -> Option<Type> {
+        if matches!(type_, Type::Bot) {
+            return Some(Type::Bot);
+        }
+        let tested_types = self.expanded_union_types(type_);
+        let kept: Vec<Type> = discriminant
+            .members
+            .iter()
+            .filter(|member| {
+                member
+                    .key_types
+                    .as_ref()
+                    .is_none_or(|key_types| self.overlaps(key_types, &tested_types))
+            })
+            .map(|member| member.type_.clone())
+            .collect();
+        (kept.len() < discriminant.members.len()).then(|| union_or_bot(kept))
+    }
+
+    fn expanded_union_types(&self, type_: &Type) -> Vec<Type> {
+        flatten_union(
+            &self
+                .checker
+                .deep_expand_alias(type_)
+                .unwrap_or_else(|| type_.clone()),
+        )
+    }
+
+    fn overlaps(&self, key_types: &[Type], tested_types: &[Type]) -> bool {
+        key_types.iter().any(|key_type| {
+            tested_types.iter().any(|tested_type| {
+                self.subtyping(key_type, tested_type) || self.subtyping(tested_type, key_type)
+            })
+        })
     }
 
     fn reachable_results(
