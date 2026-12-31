@@ -159,10 +159,12 @@ fn a_file_is_typed_the_same_as_by_a_checker_that_has_checked_nothing() {
         SteepVersion::Version2_1_0,
         SteepVersion::Version2_2_1,
     ] {
-        assert_eq!(
-            checked_in_order(steep_version, &["a.rb", "b.rb"]),
-            checked_in_order(steep_version, &["b.rb"]),
-            "with Steep {steep_version}"
-        );
+        for order in [["a.rb", "b.rb"], ["b.rb", "a.rb"], ["b.rb", "c.rb"]] {
+            assert_eq!(
+                checked_in_order(steep_version, &order),
+                checked_in_order(steep_version, &order[1..]),
+                "{order:?} with Steep {steep_version}"
+            );
+        }
     }
 }
