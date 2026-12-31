@@ -26,11 +26,11 @@ impl<'checker> TypeConstruction<'checker> {
 
     pub fn for_sclass(&self, node: &Rc<Node>, type_: &Type) -> Option<TypeConstruction<'checker>> {
         let annotations = self.annotations_for(Some(node), &self.nesting());
-        let instance_type = match type_ {
+        let instance_type_of_receiver = match type_ {
             Type::SelfType => self.self_type().clone(),
             _ => type_.clone(),
         };
-        let module_type = match &instance_type {
+        let module_type = match &instance_type_of_receiver {
             Type::Singleton(type_name) => {
                 let environment = self.checker.environment();
                 let normalized = environment.normalize_module_name(type_name);
@@ -46,7 +46,7 @@ impl<'checker> TypeConstruction<'checker> {
             _ => return None,
         };
         let definition_builder = &self.builder().definition_builder;
-        let instance_definition = match &instance_type {
+        let instance_definition = match &instance_type_of_receiver {
             Type::Singleton(type_name) => or_raise(definition_builder.build_singleton(type_name)),
             Type::NameInstance { name, .. } => or_raise(definition_builder.build_instance(name)),
             _ => return None,
@@ -58,7 +58,10 @@ impl<'checker> TypeConstruction<'checker> {
             _ => None,
         };
         let module_context = ModuleContext {
-            instance_type: annotations.instance_type.clone().unwrap_or(instance_type),
+            instance_type: annotations
+                .instance_type
+                .clone()
+                .unwrap_or_else(|| instance_type_of_receiver.clone()),
             module_type: annotations
                 .self_type
                 .clone()
@@ -89,6 +92,22 @@ impl<'checker> TypeConstruction<'checker> {
             .meta_type(annotations.self_type.as_ref().unwrap_or(type_))
             .unwrap_or_else(|| Type::Singleton(rbs_definition::ast::TypeName::parse("::Class")));
         let class_name = module_context.class_name.clone();
+        let (body_instance_type, body_class_type) = match &instance_type_of_receiver {
+            Type::Singleton(name)
+                if self
+                    .steep_version()
+                    .types_singleton_class_bodies_by_receiver() =>
+            {
+                (
+                    self.builder().factory.instance_type(name),
+                    instance_type_of_receiver.clone(),
+                )
+            }
+            _ => (
+                module_context.instance_type.clone(),
+                module_context.module_type.clone(),
+            ),
+        };
         Some(TypeConstruction {
             checker: self.checker,
             source: self.source,
@@ -102,6 +121,8 @@ impl<'checker> TypeConstruction<'checker> {
                 break_context: None,
                 module_context: Rc::new(module_context),
                 self_type,
+                instance_type: body_instance_type,
+                class_type: body_class_type,
                 type_env,
                 call_context: CallContext::Module(class_name),
                 variable_context: Rc::new(TypeVariableContext::empty()),

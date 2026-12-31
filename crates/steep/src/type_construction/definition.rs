@@ -856,6 +856,12 @@ impl<'checker> TypeConstruction<'checker> {
         definition: Option<Arc<Definition>>,
     ) -> TypeConstruction<'checker> {
         let annotations = self.annotations_for(Some(node), &self.nesting());
+        let (instance_type, class_type) = self.method_instance_and_class_types(self_type.as_ref());
+        let method_constr = self.with_context(Context {
+            instance_type: instance_type.clone(),
+            class_type: class_type.clone(),
+            ..self.context.clone()
+        });
         let definition_method = definition
             .as_ref()
             .and_then(|definition| definition.methods.get(method_name).cloned());
@@ -897,8 +903,8 @@ impl<'checker> TypeConstruction<'checker> {
         if let (Some(annotation_return_type), Some(method_type)) =
             (&annotations.return_type, &method_type)
         {
-            let result =
-                self.check_relation(annotation_return_type, &method_type.type_.return_type);
+            let result = method_constr
+                .check_relation(annotation_return_type, &method_type.type_.return_type);
             if result.is_failure() {
                 self.add_error(diagnostics::method_return_type_annotation_mismatch(
                     node,
@@ -978,7 +984,7 @@ impl<'checker> TypeConstruction<'checker> {
         for (name, annotated) in &annotations.var_types {
             if let Some(original) = type_env.get(name)
                 && let Some(param) = method_params.params.get(&Some(name.clone()))
-                && let Some(result) = self.no_subtyping(&original, annotated)
+                && let Some(result) = method_constr.no_subtyping(&original, annotated)
             {
                 self.add_error(diagnostics::incompatible_annotation(
                     param.node(),
@@ -1005,11 +1011,17 @@ impl<'checker> TypeConstruction<'checker> {
                 singleton: true,
                 method_name: method_name.to_string(),
             },
-            Some(_) => CallContext::Method {
+            Some(Type::NameInstance { .. } | Type::Intersection(_)) => CallContext::Method {
                 type_name: self.module_context().class_name.clone(),
                 singleton: false,
                 method_name: method_name.to_string(),
             },
+            Some(_) if self.steep_version().accepts_any_self_type_of_methods() => {
+                CallContext::Unknown
+            }
+            Some(self_type) => {
+                ruby_exception::raise_runtime_error(format!("Unexpected self_type: {self_type}"))
+            }
         };
         let self_type = annotations
             .self_type
@@ -1029,11 +1041,39 @@ impl<'checker> TypeConstruction<'checker> {
                 break_context: None,
                 module_context: self.context.module_context.clone(),
                 self_type,
+                instance_type,
+                class_type,
                 type_env,
                 call_context,
                 variable_context,
             },
         }
+    }
+
+    fn method_instance_and_class_types(&self, self_type: Option<&Type>) -> (Type, Type) {
+        let types_of_context = || {
+            (
+                self.context.instance_type.clone(),
+                self.context.class_type.clone(),
+            )
+        };
+        if !self
+            .steep_version()
+            .derives_instance_and_class_from_self_type()
+        {
+            return types_of_context();
+        }
+        self_type
+            .filter(|self_type| {
+                **self_type != self.context.instance_type && **self_type != self.context.class_type
+            })
+            .and_then(|self_type| {
+                Some((
+                    self.instance_type(self_type)?,
+                    self.singleton_type(self_type)?,
+                ))
+            })
+            .unwrap_or_else(types_of_context)
     }
 
     fn method_body_error(
@@ -1514,6 +1554,8 @@ impl<'checker> TypeConstruction<'checker> {
         }
         let class_name = module_context.class_name.clone();
         let self_type = module_context.module_type.clone();
+        let instance_type = module_context.instance_type.clone();
+        let class_type = module_context.module_type.clone();
         TypeConstruction {
             checker: self.checker,
             source: self.source,
@@ -1527,6 +1569,8 @@ impl<'checker> TypeConstruction<'checker> {
                 break_context: None,
                 module_context: Rc::new(module_context),
                 self_type,
+                instance_type,
+                class_type,
                 type_env,
                 call_context: CallContext::Module(class_name),
                 variable_context: Rc::new(variable_context),

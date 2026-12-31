@@ -125,6 +125,18 @@ impl SteepVersion {
         self >= SteepVersion::Version2_2_0
     }
 
+    pub fn accepts_any_self_type_of_methods(self) -> bool {
+        self >= SteepVersion::Version2_2_0
+    }
+
+    pub fn derives_instance_and_class_from_self_type(self) -> bool {
+        self >= SteepVersion::Version2_2_0
+    }
+
+    pub fn types_singleton_class_bodies_by_receiver(self) -> bool {
+        self >= SteepVersion::Version2_2_0
+    }
+
     pub fn supported_names() -> String {
         SteepVersion::ALL
             .iter()

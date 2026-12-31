@@ -668,8 +668,8 @@ impl<'checker> TypeConstruction<'checker> {
             variance,
             variables,
             Some(self.self_type().clone()),
-            Some(self.module_context().instance_type.clone()),
-            Some(self.module_context().module_type.clone()),
+            Some(self.context.instance_type.clone()),
+            Some(self.context.class_type.clone()),
         ))
         .map(|solution| {
             let (names, types): (Vec<String>, Vec<Type>) = solution.into_iter().unzip();
@@ -1498,8 +1498,8 @@ impl<'checker> TypeConstruction<'checker> {
             let check = self.builder().subtyping();
             let result = super::or_raise(check.with_context(
                 Some(self.self_type().clone()),
-                Some(self.module_context().instance_type.clone()),
-                Some(self.module_context().module_type.clone()),
+                Some(self.context.instance_type.clone()),
+                Some(self.context.class_type.clone()),
                 constraints.clone(),
                 || {
                     check.check_method_params(

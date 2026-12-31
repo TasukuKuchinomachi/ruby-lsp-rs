@@ -385,8 +385,8 @@ impl<'checker> TypeConstruction<'checker> {
                 Relation::new(sub_type.clone(), super_type.clone()),
                 constraints,
                 Some(self.self_type().clone()),
-                Some(self.module_context().instance_type.clone()),
-                Some(self.module_context().module_type.clone()),
+                Some(self.context.instance_type.clone()),
+                Some(self.context.class_type.clone()),
             )
         }))
     }
@@ -440,8 +440,8 @@ impl<'checker> TypeConstruction<'checker> {
     pub fn builder_config(&self) -> Config {
         Config {
             self_type: Some(self.self_type().clone()),
-            class_type: Some(self.module_context().module_type.clone()),
-            instance_type: Some(self.module_context().instance_type.clone()),
+            class_type: Some(self.context.class_type.clone()),
+            instance_type: Some(self.context.instance_type.clone()),
             variable_bounds: self.context.variable_context.upper_bounds(),
         }
     }
