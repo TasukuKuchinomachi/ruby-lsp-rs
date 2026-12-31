@@ -65,20 +65,20 @@
     code: RBS::DeprecatedTypeName
   - range:
       start:
-        line: 31
+        line: 32
         character: 20
       end:
-        line: 31
+        line: 32
         character: 23
     severity: WARNING
     message: Type `::Old` is deprecated
     code: RBS::DeprecatedTypeName
   - range:
       start:
-        line: 38
+        line: 39
         character: 2
       end:
-        line: 38
+        line: 39
         character: 18
     severity: WARNING
     message: Type `::OldMixin` is deprecated

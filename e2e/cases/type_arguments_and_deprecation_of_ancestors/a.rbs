@@ -26,6 +26,7 @@ end
 end
 
 class Old
+  def reopened: () -> void
 end
 
 class InheritsOld < Old
