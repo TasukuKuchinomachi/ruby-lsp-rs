@@ -10,12 +10,14 @@ use rbs_definition::{collections::HashMap, errors::RbsError};
 
 use crate::{
     method_type::{Block, Function, KeywordParams, MethodType, Params, PositionalKind, TypeParam},
+    steep_version::SteepVersion,
     substitution::Substitution,
     types::{RecordElement, Type},
 };
 
 pub struct Factory {
     environment: Arc<Environment>,
+    steep_version: SteepVersion,
     type_cache: RefCell<HashMap<ast::Type, Type>>,
 }
 
@@ -135,9 +137,10 @@ fn cache_key(type_: &ast::Type) -> ast::Type {
 }
 
 impl Factory {
-    pub fn new(environment: Arc<Environment>) -> Factory {
+    pub fn new(environment: Arc<Environment>, steep_version: SteepVersion) -> Factory {
         Factory {
             environment,
+            steep_version,
             type_cache: RefCell::default(),
         }
     }
@@ -178,9 +181,26 @@ impl Factory {
         if let Some(cached) = self.type_cache.borrow().get(&key) {
             return cached.clone();
         }
-        let converted = self.convert_type(type_);
+        let converted = if self.has_undefined_type_name(type_) {
+            Type::Any
+        } else {
+            self.convert_type(type_)
+        };
         self.type_cache.borrow_mut().insert(key, converted.clone());
         converted
+    }
+
+    fn has_undefined_type_name(&self, type_: &ast::Type) -> bool {
+        if !self.steep_version.treats_undefined_type_names_as_untyped() {
+            return false;
+        }
+        match type_ {
+            ast::Type::ClassInstance { name, .. }
+            | ast::Type::ClassSingleton { name, .. }
+            | ast::Type::Interface { name, .. }
+            | ast::Type::Alias { name, .. } => !self.environment.is_type_name(name),
+            _ => false,
+        }
     }
 
     fn convert_type(&self, type_: &ast::Type) -> Type {

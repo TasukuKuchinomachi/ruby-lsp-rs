@@ -51,6 +51,10 @@ the definition builders never compare versions. `SteepVersion` has the same kind
 The signatures are parsed with the `ruby-rbs` crate, whose latest release, 0.3.0, has the parser of rbs 4.0. `parse.rs`
 replaces `singleton(` and `)` of a module self type with spaces before parsing it, and remembers where they were.
 
+Where Steep 2.2 replaced a whole procedure, each procedure implements a trait, and one function chooses between them.
+`SignatureValidation` walks the declarations of a file (`signature/validator/declaration_validator.rs`) for Steep 2.2, and
+the names that the file declares (`signature/validator/type_name_validator.rs`) for the older versions.
+
 The server uses the services of `crates/steep` as Steep's language server uses them, through `src/type_checking/`:
 
 | Rust | Steep |

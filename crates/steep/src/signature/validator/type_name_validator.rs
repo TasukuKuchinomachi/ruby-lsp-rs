@@ -15,8 +15,8 @@ use crate::{
     signature::{
         diagnostic::Diagnostic,
         validator::{
-            ModuleTypes, ValidationResults, Validator, ValidatorCache, interface_context,
-            upper_bounds,
+            ModuleTypes, SignatureValidation, ValidationResults, Validator, ValidatorCache,
+            interface_context, upper_bounds,
         },
     },
 };
@@ -66,8 +66,10 @@ impl TypeNameValidation {
             results: ValidationResults::default(),
         }
     }
+}
 
-    pub fn validate_path(
+impl SignatureValidation for TypeNameValidation {
+    fn validate_path(
         &self,
         builder: &Builder,
         cache: Rc<ValidatorCache>,

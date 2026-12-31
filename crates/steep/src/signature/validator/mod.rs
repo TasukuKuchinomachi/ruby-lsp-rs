@@ -1,6 +1,5 @@
+mod declaration_validator;
 mod type_name_validator;
-
-pub use type_name_validator::TypeNameValidation;
 
 use std::{
     cell::RefCell,
@@ -22,6 +21,7 @@ use rbs_definition::{
 };
 use steep_interface::{
     builder::Builder,
+    steep_version::SteepVersion,
     substitution::Substitution,
     subtyping::{
         check::Check, constraints::Constraints, relation::Relation, result::SubtypingResult,
@@ -32,7 +32,12 @@ use steep_interface::{
 use crate::{
     annotations_helper,
     ruby_exception::{self, RubyException},
-    signature::diagnostic::{self as diagnostics, Diagnostic, from_rbs_error},
+    signature::{
+        diagnostic::{self as diagnostics, Diagnostic, from_rbs_error},
+        validator::{
+            declaration_validator::DeclarationValidation, type_name_validator::TypeNameValidation,
+        },
+    },
 };
 
 #[derive(Clone, Default)]
@@ -88,6 +93,43 @@ fn ancestor_to_type(ancestor: &Ancestor, builder: &Builder) -> Type {
             name: name.clone(),
             args,
         }
+    }
+}
+
+fn unresolved_types(type_: &ast::Type) -> Vec<(&TypeName, Option<&Location>)> {
+    let own = match type_ {
+        ast::Type::ClassInstance { name, .. }
+        | ast::Type::ClassSingleton { name, .. }
+        | ast::Type::Interface { name, .. }
+        | ast::Type::Alias { name, .. }
+            if !name.is_absolute() =>
+        {
+            Some((name, type_.location()))
+        }
+        _ => None,
+    };
+    own.into_iter()
+        .chain(type_.each_type().into_iter().flat_map(unresolved_types))
+        .collect()
+}
+
+pub trait SignatureValidation: Send + Sync {
+    fn validate_path(
+        &self,
+        builder: &Builder,
+        cache: Rc<ValidatorCache>,
+        path: &str,
+    ) -> Vec<Diagnostic>;
+}
+
+pub fn signature_validation_of(
+    environment: &Environment,
+    steep_version: SteepVersion,
+) -> Box<dyn SignatureValidation> {
+    if steep_version.validates_signatures_by_declaration() {
+        Box::new(DeclarationValidation::new(environment))
+    } else {
+        Box::new(TypeNameValidation::new(environment))
     }
 }
 
@@ -212,6 +254,18 @@ impl<'builder> Validator<'builder> {
     }
 
     fn push(&self, diagnostic: Diagnostic) {
+        let is_reported = self
+            .builder
+            .steep_version
+            .reports_signature_problem_once_per_location()
+            && self
+                .errors
+                .borrow()
+                .iter()
+                .any(|error| error.same_kind_and_location(&diagnostic));
+        if is_reported {
+            return;
+        }
         self.errors.borrow_mut().push(diagnostic);
     }
 
@@ -334,6 +388,19 @@ impl<'builder> Validator<'builder> {
     }
 
     pub fn validate_type(&self, type_: &ast::Type) -> Result<(), RbsError> {
+        if self
+            .builder
+            .steep_version
+            .reports_type_names_left_unresolved()
+        {
+            let unresolved_types = unresolved_types(type_);
+            for (name, location) in &unresolved_types {
+                self.push(diagnostics::unknown_type_name(name, location.cloned()));
+            }
+            if !unresolved_types.is_empty() {
+                return Ok(());
+            }
+        }
         self.validate_type_with_rbs_validator(type_)?;
         self.validate_type_0(type_)
     }

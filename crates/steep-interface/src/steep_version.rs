@@ -11,6 +11,13 @@ pub enum SteepVersion {
     Version2_2_1,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LibraryFileExclusion {
+    Nowhere,
+    FromEveryTarget,
+    FromTargetOfLibrary,
+}
+
 impl SteepVersion {
     pub const ALL: [SteepVersion; 2] = [SteepVersion::Version2_0_0, SteepVersion::Version2_1_0];
 
@@ -55,6 +62,18 @@ impl SteepVersion {
 
     pub fn skips_goto_in_files_of_no_target(self) -> bool {
         self >= SteepVersion::Version2_1_0
+    }
+
+    pub fn validates_signatures_by_declaration(self) -> bool {
+        self >= SteepVersion::Version2_2_0
+    }
+
+    pub fn reports_signature_problem_once_per_location(self) -> bool {
+        self >= SteepVersion::Version2_2_0
+    }
+
+    pub fn reports_type_names_left_unresolved(self) -> bool {
+        self >= SteepVersion::Version2_2_0
     }
 
     pub fn requires_singleton_definitions_of_singleton_classes(self) -> bool {
@@ -105,6 +124,10 @@ impl SteepVersion {
         self >= SteepVersion::Version2_2_0
     }
 
+    pub fn treats_undefined_type_names_as_untyped(self) -> bool {
+        self >= SteepVersion::Version2_2_0
+    }
+
     pub fn includes_jump_values_in_types(self) -> bool {
         self >= SteepVersion::Version2_2_0
     }
@@ -135,6 +158,20 @@ impl SteepVersion {
 
     pub fn types_singleton_class_bodies_by_receiver(self) -> bool {
         self >= SteepVersion::Version2_2_0
+    }
+
+    pub fn relates_signature_problems_to_other_locations(self) -> bool {
+        self >= SteepVersion::Version2_2_0
+    }
+
+    pub fn library_file_exclusion(self) -> LibraryFileExclusion {
+        match self {
+            SteepVersion::Version2_0_0 | SteepVersion::Version2_1_0 => {
+                LibraryFileExclusion::Nowhere
+            }
+            SteepVersion::Version2_2_0 => LibraryFileExclusion::FromEveryTarget,
+            SteepVersion::Version2_2_1 => LibraryFileExclusion::FromTargetOfLibrary,
+        }
     }
 
     pub fn supported_names() -> String {
