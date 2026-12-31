@@ -120,6 +120,10 @@ impl SteepVersion {
         self >= SteepVersion::Version2_2_0
     }
 
+    pub fn reports_deprecated_names_of_inline_aliases(self) -> bool {
+        self >= SteepVersion::Version2_2_0
+    }
+
     pub fn treats_undefined_type_names_as_untyped(self) -> bool {
         self >= SteepVersion::Version2_2_0
     }

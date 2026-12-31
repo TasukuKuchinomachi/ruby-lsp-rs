@@ -769,9 +769,17 @@ impl Parser<'_> {
                 );
             }
             let inferred_old_name = constant_as_type_name(&value);
-            let (kind, type_name) = match alias_annotation.annotation {
-                Annotation::ClassAlias { type_name, .. } => (ClassOrModule::Class, type_name),
-                Annotation::ModuleAlias { type_name, .. } => (ClassOrModule::Module, type_name),
+            let (kind, type_name, type_name_location) = match alias_annotation.annotation {
+                Annotation::ClassAlias {
+                    type_name,
+                    type_name_location,
+                    ..
+                } => (ClassOrModule::Class, type_name, type_name_location),
+                Annotation::ModuleAlias {
+                    type_name,
+                    type_name_location,
+                    ..
+                } => (ClassOrModule::Module, type_name, type_name_location),
                 _ => unreachable!("an alias annotation"),
             };
             let Some(old_name) = type_name.or(inferred_old_name) else {
@@ -796,6 +804,7 @@ impl Parser<'_> {
                     location: self.location(&location),
                     new_name_location: self.location(&name_location),
                     old_name_location: None,
+                    old_name_location_in_annotation: type_name_location,
                     comment: None,
                     declared_in_ruby: true,
                 })),
