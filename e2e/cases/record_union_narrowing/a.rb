@@ -67,4 +67,40 @@ class Area
       shape[:type].no_such_method
     end
   end
+
+  def by_key_read_before(entry)
+    entry[:size].no_such_method
+    entry[:size].no_such_method if entry[:type] == :small
+  end
+
+  def by_key_narrowed_before(entry)
+    return unless entry[:size].is_a?(Integer)
+    entry[:size].no_such_method if entry[:type] == :large
+  end
+
+  def by_annotated_variable(shape)
+    # @type var copy: shape
+    copy = shape
+    copy = 3 if copy[:type] == :circle
+  end
+
+  def by_fetch(shape)
+    shape.no_such_method if shape.fetch(:type) == :circle
+  end
+
+  def by_string_key(document)
+    document["radius"].no_such_method if document["type"] == :circle
+  end
+
+  def by_aliased_key(shape)
+    shape.no_such_method if shape[:type] == :square
+  end
+
+  def by_partly_literal_key(shape)
+    shape.no_such_method if shape[:type] == :square
+  end
+
+  def by_key_of_other_types(shape)
+    shape.no_such_method if shape[:type] == :square
+  end
 end

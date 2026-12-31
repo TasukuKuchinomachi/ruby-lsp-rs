@@ -1,0 +1,15 @@
+module Library
+  class Comment
+  end
+end
+
+module Parser
+  class Library
+  end
+
+  class Inherits < Library::Comment
+  end
+
+  module SelfType : Library::Comment
+  end
+end

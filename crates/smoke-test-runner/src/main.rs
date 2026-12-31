@@ -24,6 +24,7 @@ const UNEXPECTED_ERROR_CODE: &str = "Ruby::UnexpectedError";
 const DEFAULT_RBS_RELEASE: &str = "4.4.1";
 
 const RBS_GEM_DIRECTORY_PLACEHOLDER: &str = "<rbs gem directory>";
+const TEST_DIRECTORY_PLACEHOLDER: &str = "<test directory>";
 
 struct AllowedFailure {
     name: &'static str,
@@ -65,7 +66,8 @@ diagnostics of the older versions of Steep differ from those of Steep 2.2.1, the
 of Steep 2.0.0 expect the rbs gem Steep 2.0.0 was released with, and the versions of rbs build
 some definitions differently from each other.
 
-`<rbs gem directory>` in expectations stands for the directory of the rbs gem the checker
+`<test directory>` in expectations stands for the directory of the test, and
+`<rbs gem directory>` for the directory of the rbs gem the checker
 loads, which Steep writes in the messages of diagnostics about the core signatures.
 
 Tests come from three roots:
@@ -500,11 +502,7 @@ fn run_test_case(checker: &Checker, test_case: &TestCase) -> TestResult {
         test_case.expectations_file_name(checker.steep_version, &checker.rbs_release);
     let expectations_path = test_case.directory.join(&expectations_file_name);
     if !expectations_path.is_file() {
-        println!(
-            "SKIP {} (no {expectations_file_name})",
-            test_case.display_name()
-        );
-        return TestResult::Skipped;
+        return report_failure(test_case, &format!("    no {expectations_file_name}"));
     }
     let (expected, expectations_argument, temporary_path) = match prepare_expectations(
         checker,
@@ -545,15 +543,23 @@ fn prepare_expectations(
 ) -> Result<(Expectations, String, Option<PathBuf>), String> {
     let content = fs::read_to_string(expectations_path)
         .map_err(|error| format!("cannot read {}: {error}", expectations_path.display()))?;
-    if !content.contains(RBS_GEM_DIRECTORY_PLACEHOLDER) {
+    let has_placeholder = [RBS_GEM_DIRECTORY_PLACEHOLDER, TEST_DIRECTORY_PLACEHOLDER]
+        .iter()
+        .any(|placeholder| content.contains(placeholder));
+    if !has_placeholder {
         let expected = Expectations::load(&content)
             .map_err(|error| format!("cannot parse {}: {error}", expectations_path.display()))?;
         return Ok((expected, expectations_file_name.to_string(), None));
     }
-    let content = content.replace(
-        RBS_GEM_DIRECTORY_PLACEHOLDER,
-        &checker.rbs_gem_directory()?.display().to_string(),
-    );
+    let content = content
+        .replace(
+            RBS_GEM_DIRECTORY_PLACEHOLDER,
+            &checker.rbs_gem_directory()?.display().to_string(),
+        )
+        .replace(
+            TEST_DIRECTORY_PLACEHOLDER,
+            &test_case.directory.display().to_string(),
+        );
     let expected = Expectations::load(&content)
         .map_err(|error| format!("cannot parse {}: {error}", expectations_path.display()))?;
     let temporary_path = env::temp_dir().join(format!(

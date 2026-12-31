@@ -110,9 +110,9 @@ smoke test で確かめられていても、smoke test が確かめていない�
 | --- | --- |
 | `RBS::SyntaxError` | e2e `rbs_syntax_error`（RBS に構文エラーがあると Ruby のファイルが検査されないことも確かめる） |
 | `RBS::DuplicatedDeclaration` | smoke `diagnostics-rbs-duplicated` |
-| `RBS::UnknownTypeName` | smoke `diagnostics-rbs`、`unexpected`（e2e `unresolved_type_names` で、同じ namespace の別の型に隠れた型名を補強） |
+| `RBS::UnknownTypeName` | smoke `diagnostics-rbs`、`unexpected`（e2e `unresolved_type_names` で、同じ namespace の別の型に隠れた型名を、`superclass_and_self_type_left_unresolved` で superclass と self type を、`root_type_name_defined_in_context` で `::` から始まる型名を補強） |
 | `RBS::InvalidTypeApplication` | smoke `diagnostics-rbs` |
-| `RBS::UnsatisfiableTypeApplication` | e2e `unsatisfiable_type_application` |
+| `RBS::UnsatisfiableTypeApplication` | e2e `unsatisfiable_type_application`、`type_arguments_and_deprecation_of_ancestors`（superclass、include、extend、interface の include）、`type_arguments_and_deprecation_of_members`（メソッド、属性、変数） |
 | `RBS::InvalidMethodOverload` | smoke `diagnostics-rbs` |
 | `RBS::UnknownMethodAlias` | smoke `diagnostics-rbs` |
 | `RBS::DuplicatedMethodDefinition` | smoke `diagnostics-rbs`（e2e `duplicated_method_of_included_interface` で、include した interface のメソッドとの重複を補強） |
@@ -122,7 +122,7 @@ smoke test で確かめられていても、smoke test が確かめていない�
 | `RBS::GenericParameterMismatch` | smoke `diagnostics-rbs`（e2e `renamed_type_parameters_in_bounds` で、型引数の名前を変えて開き直したときに rbs 4.1.x だけが出すことを補強） |
 | `RBS::InvalidVarianceAnnotation` | smoke `diagnostics-rbs` |
 | `RBS::ModuleSelfTypeError` | e2e `module_self_type_error`、`inline_module_self_and_class_alias` |
-| `RBS::InstanceVariableDuplicationError` | smoke `diagnostics-rbs` |
+| `RBS::InstanceVariableDuplicationError` | smoke `diagnostics-rbs`、e2e `instance_variable_of_module_included_twice`（同じ module を 2 回 include する。rbs 4.4 では出ない） |
 | `RBS::ClassInstanceVariableDuplicationError` | smoke `diagnostics-rbs` |
 | `RBS::ClassVariableDuplicationError` | e2e `class_variable_duplication` |
 | `RBS::InstanceVariableTypeError` | e2e `instance_variable_type_error` |
@@ -134,7 +134,7 @@ smoke test で確かめられていても、smoke test が確かめていない�
 | `RBS::CyclicClassAliasDefinitionError` | e2e `cyclic_class_alias_definition` |
 | `RBS::TypeParamDefaultReferenceError` | e2e `type_parameter_default_reference_error` |
 | `RBS::UnsatisfiableGenericsDefaultType` | e2e `unsatisfiable_generics_default_type` |
-| `RBS::DeprecatedTypeName` | e2e `deprecated_type_name` |
+| `RBS::DeprecatedTypeName` | e2e `deprecated_type_name`、`type_arguments_and_deprecation_of_ancestors`（開き直したクラス、superclass、include）、`type_arguments_and_deprecation_of_members`（extend、prepend、self type、クラスの別名）、`inline_class_alias_of_deprecated_class` |
 | `RBS::InlineDiagnostic` | e2e `inline_diagnostic`（未使用の注釈、トップレベルのメソッド定義、注釈の構文エラー） |
 | `RBS::UnexpectedError` | 対象外。Steep や rbs の不具合でだけ出る |
 | `RBS::VariableDuplicationError` | 対象外。`InstanceVariableDuplicationError` と `ClassInstanceVariableDuplicationError` の親クラスで、これ自体は出ない |
@@ -183,7 +183,7 @@ smoke test で確かめられていても、smoke test が確かめていない�
 | 配列リテラルの `splat` | e2e `array_literal_with_splat` |
 | メソッド呼び出しの `splat`、`kwsplat` | e2e `call_with_splat_and_keyword_splat` |
 | `class`、`module` | smoke `class`、`module` |
-| `sclass`（`class << self`） | e2e `singleton_class_definition`、`instance_and_class_in_singleton_methods` |
+| `sclass`（`class << self`） | e2e `singleton_class_definition`、`instance_and_class_in_singleton_methods`、`instance_and_class_in_other_contexts` |
 | `self` | smoke `self` |
 | `const`、`cbase`、`casgn` | smoke `const` |
 | `yield` | smoke `yield` |
@@ -232,7 +232,7 @@ smoke test で確かめられていても、smoke test が確かめていない�
 | `return`、`raise` の後の絞り込み | e2e `narrowing_after_early_return` |
 | `%a{pure}` のメソッド、`Array#[]`、`Hash#[]` の結果の絞り込み | e2e `narrowing_with_pure_method_calls`、`narrowed_receiver_of_pure_method` |
 | キーの値による record の union の絞り込み | e2e `record_union_narrowing` |
-| `break` の値を含むメソッド呼び出しとループの型 | smoke `block`（e2e `break_value_in_block_call`、`break_value_of_loops` で補強） |
+| `break` の値を含むメソッド呼び出しとループの型 | smoke `block`（e2e `break_value_in_block_call`、`break_value_of_loops`、`jump_values_in_nested_nodes`、`hints_of_jump_values` で補強） |
 | ブロックの本体を型検査した後の型引数の解決 | e2e `block_call_solved_after_block_body` |
 | 条件の中の代入による絞り込み | smoke `hash` |
 | `block_given?` による絞り込み | smoke `block_given`、`module` |
@@ -317,7 +317,9 @@ smoke test で確かめられていても、smoke test が確かめていない�
 | `disable_collection` | e2e `rbs_collection_with_local_source` |
 | `collection_config` | e2e `rbs_collection_with_custom_config_path` |
 | `stdlib_path` | 対象外。core と stdlib の場所を環境ごとの絶対パスで指定する設定で、ケースに固定できない |
-| git の source を使う rbs collection | 対象外。取得にネットワークが必要。読み込みの仕組みは local の source のケースで確かめる |
+| git の source を使う rbs collection | e2e `rbs_collection_with_git_source` |
+| 別の target が library として読み込む signature | e2e `signature_loaded_as_library` |
+| 型引数の名前を変えて開き直したときの上限と既定値 | e2e `renamed_type_parameter_as_bound` |
 
 ## `steep check` では確かめられないもの
 
@@ -345,4 +347,4 @@ smoke test で確かめられていても、smoke test が確かめていない�
 | `steep check` では確かめられないもの | 8 | 0 | 0 | 8 |
 | 合計 | 255 | 117 | 121 | 17 |
 
-`cases/` には 149 のケースがあります。1 つのケースが複数の項目を確かめることがあるので、ケースの数と e2e の項目数は一致しません。
+`cases/` には 158 のケースがあります。1 つのケースが複数の項目を確かめることがあるので、ケースの数と e2e の項目数は一致しません。

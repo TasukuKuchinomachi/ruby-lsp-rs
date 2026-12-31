@@ -4,6 +4,13 @@ type shape = circle | square
 type blank = { type: nil, note: String }
 type loose = { type: String, any: Integer }
 type maybe = { ?type: :maybe, value: Integer }
+type small = { type: :small, size: Integer }
+type large = { type: :large, size: String }
+type circle_document = { "type" => :circle, "radius" => Integer }
+type square_document = { "type" => :square, "radius" => String }
+type round_kind = :circle | :oval
+type round = { type: round_kind, radius: Integer }
+type partly_literal = { type: :circle | String, any: Integer }
 
 class Area
   def by_if: (circle | square) -> void
@@ -13,4 +20,12 @@ class Area
   def by_optional: (circle | maybe) -> void
   def by_loose: (circle | loose) -> void
   def by_assignment: (shape) -> void
+  def by_key_read_before: (small | large) -> void
+  def by_key_narrowed_before: (small | large) -> void
+  def by_annotated_variable: (shape) -> void
+  def by_fetch: (shape) -> void
+  def by_string_key: (circle_document | square_document) -> void
+  def by_aliased_key: (round | square) -> void
+  def by_partly_literal_key: (partly_literal | circle) -> void
+  def by_key_of_other_types: (circle | square | Hash[Symbol, Integer] | { other: Integer }) -> void
 end

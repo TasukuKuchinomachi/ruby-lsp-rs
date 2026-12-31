@@ -1,0 +1,23 @@
+---
+- file: a.rbs
+  diagnostics:
+  - range:
+      start:
+        line: 10
+        character: 2
+      end:
+        line: 11
+        character: 5
+    severity: ERROR
+    message: Cannot find type `Library::Comment`
+    code: RBS::UnknownTypeName
+  - range:
+      start:
+        line: 13
+        character: 20
+      end:
+        line: 13
+        character: 36
+    severity: ERROR
+    message: Cannot find type `Library::Comment`
+    code: RBS::UnknownTypeName

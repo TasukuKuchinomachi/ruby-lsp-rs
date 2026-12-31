@@ -158,15 +158,15 @@ impl<'source> MaskedSource<'source> {
     ) -> SingletonSelfTypeMask {
         let start = error.location.start();
         let is_self_type = error.token_type == "kSINGLETON"
-            && self.content[..start].trim_end().ends_with([':', ',']);
+            && error.error_message == "expected one of class/module/constant name"
+            && follows_self_type_separator(&self.content[..start]);
         let Some((name_start, name_end, end)) = is_self_type
             .then(|| singleton_self_type_ranges(&self.content, start))
             .flatten()
         else {
             return SingletonSelfTypeMask::Unrelated;
         };
-        let rest = &self.content[end..];
-        let next_token_start = end + (rest.len() - rest.trim_start().len());
+        let next_token_start = next_token_start(&self.content, end);
         if self.content[next_token_start..].starts_with('[') {
             return SingletonSelfTypeMask::HasTypeArguments(ParsingError {
                 location: Location::new(buffer, next_token_start, next_token_start + 1),
@@ -202,20 +202,51 @@ impl<'source> MaskedSource<'source> {
 
 fn blank(text: &str) -> String {
     text.chars()
-        .map(|character| if character == '\n' { '\n' } else { ' ' })
+        .map(|character| match character {
+            '\n' => "\n".to_string(),
+            _ => " ".repeat(character.len_utf8()),
+        })
         .collect()
 }
 
+fn follows_self_type_separator(preceding: &str) -> bool {
+    preceding
+        .lines()
+        .rev()
+        .map(|line| without_comment(line).trim_end())
+        .find(|line| !line.is_empty())
+        .is_some_and(|line| line.ends_with([':', ',']))
+}
+
+fn without_comment(line: &str) -> &str {
+    let mut quote = None;
+    for (position, character) in line.char_indices() {
+        match (quote, character) {
+            (None, '#') => return &line[..position],
+            (None, '"' | '\'') => quote = Some(character),
+            (Some(opening), _) if character == opening => quote = None,
+            _ => {}
+        }
+    }
+    line
+}
+
+fn next_token_start(content: &str, position: usize) -> usize {
+    let rest = &content[position..];
+    let start = position + (rest.len() - rest.trim_start().len());
+    if !content[start..].starts_with('#') {
+        return start;
+    }
+    let comment_length = content[start..].find('\n').unwrap_or(content.len() - start);
+    next_token_start(content, start + comment_length)
+}
+
 fn singleton_self_type_ranges(content: &str, start: usize) -> Option<(usize, usize, usize)> {
-    let skip_spaces = |position: usize| {
-        let rest = &content[position..];
-        position + (rest.len() - rest.trim_start().len())
-    };
-    let open = skip_spaces(start + "singleton".len());
+    let open = next_token_start(content, start + "singleton".len());
     if !content[open..].starts_with('(') {
         return None;
     }
-    let name_start = skip_spaces(open + 1);
+    let name_start = next_token_start(content, open + 1);
     let name_length = content[name_start..]
         .find(|character: char| {
             !(character.is_ascii_alphanumeric()
@@ -228,7 +259,7 @@ fn singleton_self_type_ranges(content: &str, start: usize) -> Option<(usize, usi
         .rsplit("::")
         .next()
         .is_some_and(|name| name.starts_with(|character: char| character.is_uppercase()));
-    let close = skip_spaces(name_end);
+    let close = next_token_start(content, name_end);
     (is_class_name && content[close..].starts_with(')')).then_some((
         name_start,
         name_end,
@@ -1104,6 +1135,7 @@ impl Parser<'_> {
                 location: self.location(alias.location()),
                 new_name_location: self.location(alias.new_name_location()),
                 old_name_location: self.location(alias.old_name_location()),
+                old_name_location_in_annotation: None,
                 comment: alias.comment().map(|comment| self.comment(comment)),
                 declared_in_ruby: false,
             })),
@@ -1115,6 +1147,7 @@ impl Parser<'_> {
                 location: self.location(alias.location()),
                 new_name_location: self.location(alias.new_name_location()),
                 old_name_location: self.location(alias.old_name_location()),
+                old_name_location_in_annotation: None,
                 comment: alias.comment().map(|comment| self.comment(comment)),
                 declared_in_ruby: false,
             })),
@@ -1134,7 +1167,7 @@ mod tests {
 
     #[test]
     fn singleton_self_types_keep_their_places_in_the_source() {
-        let source = "module A : singleton ( ::B::C ) , _X[Integer], singleton(D)\nend\n";
+        let source = "module A : singleton ( ::B::C ) , # 日本語: '\n _X[Integer], singleton( # 名前\n D)\nend\n";
         let signature = parse(source, RbsVersion::Version4_3).expect("the signature parses");
         let [Declaration::Module(module)] = signature.declarations.as_slice() else {
             panic!("the signature has only the module");
@@ -1154,7 +1187,7 @@ mod tests {
             [
                 (true, "singleton ( ::B::C )", "::B::C"),
                 (false, "_X[Integer]", "_X"),
-                (true, "singleton(D)", "D"),
+                (true, "singleton( # 名前\n D)", "D"),
             ]
         );
     }
@@ -1168,6 +1201,35 @@ mod tests {
                     .to_string()
             )
         );
+    }
+
+    #[test]
+    fn only_module_self_types_accept_singleton() {
+        for (source, error) in [
+            (
+                "class A[T, singleton(B)]\nend\n",
+                "a.rbs:1:11...1:20: Syntax error: expected a token `tUIDENT`, token=`singleton` (kSINGLETON)",
+            ),
+            (
+                "class A\n  def x: singleton(B)\nend\n",
+                "a.rbs:2:9...2:18: Syntax error: unexpected token for method type, token=`singleton` (kSINGLETON)",
+            ),
+            (
+                "class A < singleton(B)\nend\n",
+                "a.rbs:1:10...1:19: Syntax error: expected one of class/module/constant name, token=`singleton` (kSINGLETON)",
+            ),
+        ] {
+            assert_eq!(
+                parse(source, RbsVersion::Version4_3).err(),
+                Some(error.to_string()),
+                "{source}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_singleton_self_type_takes_only_the_name_of_a_class_or_module() {
+        assert!(parse("module A : singleton(_B)\nend\n", RbsVersion::Version4_3).is_err());
     }
 
     #[test]

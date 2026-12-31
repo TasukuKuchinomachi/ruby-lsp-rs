@@ -589,6 +589,7 @@ pub struct AliasDeclaration {
     pub location: Option<Location>,
     pub new_name_location: Option<Location>,
     pub old_name_location: Option<Location>,
+    pub old_name_location_in_annotation: Option<Location>,
     pub comment: Option<String>,
     pub declared_in_ruby: bool,
 }

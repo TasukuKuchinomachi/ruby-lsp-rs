@@ -177,7 +177,7 @@ impl TargetLookup<'_> {
         if self
             .query_finder
             .steep_version
-            .skips_goto_in_files_of_no_target()
+            .skips_inline_sources_in_ruby_definitions()
         {
             Ok(false)
         } else {
@@ -293,6 +293,7 @@ impl TargetLookup<'_> {
             };
             // Why not push every declaration: the index of Steep is a set, and the declarations
             // are equal when a target loads one file both as a signature and as a library.
+            // Steep also takes equal declarations of two files as one, and answers only the first.
             let mut locations_of_target: Vec<&Location> = Vec::new();
             for location in signatures
                 .rbs_index()

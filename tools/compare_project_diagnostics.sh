@@ -44,12 +44,7 @@ for argument in "$@"; do
 done
 
 steep_tag=v$steep_version
-case $steep_version in
-  2.0.0) steep_tag_commit=652568f78160da8cffefc6f62ac1dd6fca3d36a7 ;;
-  2.1.0) steep_tag_commit=3b75b367c9ad3d07f8f053c0c1f28e4bab560f5d ;;
-  2.2.0) steep_tag_commit=5a1089bae963e7582868be6bb87b7101d45b2bbf ;;
-  2.2.1) steep_tag_commit=6a2bb5d14abff3836105a9f7c5af47dc00c525c1 ;;
-esac
+steep_tag_commit=$(awk -v version="$steep_version" '$1 == version { print $2 }' "$repository/tools/steep_tag_commits.txt")
 if [ -z "$rbs_version" ]; then
   case $steep_version in
     2.2.*) rbs_version=4.4.1 ;;

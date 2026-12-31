@@ -763,11 +763,20 @@ impl<'builder> Validator<'builder> {
                 location: declaration.old_name_location.clone(),
             });
         }
-        if declaration.location.is_some() {
-            self.validate_type_name_deprecation(
-                &declaration.old_name,
-                declaration.old_name_location.clone(),
-            );
+        let names_inline_aliases = self
+            .builder
+            .steep_version
+            .reports_deprecated_names_of_inline_aliases();
+        let location_in_annotation = declaration
+            .old_name_location_in_annotation
+            .as_ref()
+            .filter(|_| names_inline_aliases);
+        if let Some(location) = declaration
+            .old_name_location
+            .as_ref()
+            .or(location_in_annotation)
+        {
+            self.validate_type_name_deprecation(&declaration.old_name, Some(location.clone()));
         }
         Ok(())
     }

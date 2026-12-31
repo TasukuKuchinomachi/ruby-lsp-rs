@@ -14,7 +14,7 @@ use steep::{
 // loads as a library and another target checks has one name.
 fn signature_location(project: &Project, location: &Location) -> Json {
     let service = &project.service;
-    if !service.steep_version().answers_goto_with_uris() {
+    if !service.steep_version.answers_goto_with_uris() {
         return rbs_location(Some(location));
     }
     let absolute_path = service.project.absolute_path(Path::new(location.name()));

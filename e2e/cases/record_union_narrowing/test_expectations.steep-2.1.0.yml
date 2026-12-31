@@ -254,3 +254,113 @@
     severity: ERROR
     message: Type `(::Symbol | ::Integer | nil)` does not have method `no_such_method`
     code: Ruby::NoMethod
+  - range:
+      start:
+        line: 72
+        character: 17
+      end:
+        line: 72
+        character: 31
+    severity: ERROR
+    message: Type `(::Integer | ::String)` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 73
+        character: 17
+      end:
+        line: 73
+        character: 31
+    severity: ERROR
+    message: Type `(::Integer | ::String)` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 78
+        character: 17
+      end:
+        line: 78
+        character: 31
+    severity: ERROR
+    message: Type `::Integer` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 84
+        character: 4
+      end:
+        line: 84
+        character: 12
+    severity: ERROR
+    message: |-
+      Cannot assign a value of type `::Integer` to a variable of type `::shape`
+        ::Integer <: ::shape
+          ::Integer <: (::circle | ::square)
+            ::Integer <: ::circle
+              ::Integer <: { :radius => ::Integer, :type => :circle }
+    code: Ruby::IncompatibleAssignment
+  - range:
+      start:
+        line: 88
+        character: 10
+      end:
+        line: 88
+        character: 24
+    severity: ERROR
+    message: Type `({ :radius => ::Integer, :type => :circle } | { :side => ::Integer,
+      :type => :square })` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 92
+        character: 23
+      end:
+        line: 92
+        character: 37
+    severity: ERROR
+    message: Type `(::Integer | ::String)` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 96
+        character: 10
+      end:
+        line: 96
+        character: 24
+    severity: ERROR
+    message: Type `({ :radius => ::Integer, :type => ::round_kind } | { :side => ::Integer,
+      :type => :square })` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 100
+        character: 10
+      end:
+        line: 100
+        character: 24
+    severity: ERROR
+    message: Type `({ :any => ::Integer, :type => (:circle | ::String) } | { :radius
+      => ::Integer, :type => :circle })` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 100
+        character: 25
+      end:
+        line: 100
+        character: 27
+    severity: ERROR
+    message: The branch is unreachable
+    code: Ruby::UnreachableBranch
+  - range:
+      start:
+        line: 104
+        character: 10
+      end:
+        line: 104
+        character: 24
+    severity: ERROR
+    message: Type `({ :radius => ::Integer, :type => :circle } | { :side => ::Integer,
+      :type => :square } | ::Hash[::Symbol, ::Integer] | { :other => ::Integer })`
+      does not have method `no_such_method`
+    code: Ruby::NoMethod

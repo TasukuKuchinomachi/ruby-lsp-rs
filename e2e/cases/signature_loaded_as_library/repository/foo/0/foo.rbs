@@ -1,2 +1,3 @@
 class Foo
+  def hello: () -> String
 end

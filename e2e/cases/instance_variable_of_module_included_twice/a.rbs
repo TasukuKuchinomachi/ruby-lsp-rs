@@ -1,0 +1,11 @@
+module Mixin
+  @variable: Integer
+end
+
+class Parent
+  include Mixin
+end
+
+class Child < Parent
+  include Mixin
+end

@@ -341,8 +341,7 @@ impl DefinitionBuilder {
             .normalize_type_name(&absolute_name)
             .unwrap_or_else(|| absolute_name.clone());
         let rbs_version = self.environment().rbs_version;
-        let is_resolved = name.is_absolute() || !rbs_version.rejects_unresolved_type_names();
-        if is_resolved && self.environment().is_type_name(&normalized) {
+        if self.environment().is_resolved(name) && self.environment().is_type_name(&normalized) {
             return Ok(());
         }
         Err(RbsError::NoTypeFound {

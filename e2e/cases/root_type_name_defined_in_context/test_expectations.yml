@@ -1,0 +1,13 @@
+---
+- file: a.rbs
+  diagnostics:
+  - range:
+      start:
+        line: 7
+        character: 18
+      end:
+        line: 7
+        character: 24
+    severity: ERROR
+    message: Cannot find type `::size`
+    code: RBS::UnknownTypeName

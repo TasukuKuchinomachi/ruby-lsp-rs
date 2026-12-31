@@ -1,0 +1,10 @@
+class Page
+  type size = Integer
+
+  interface _Reader
+  end
+
+  def size: () -> ::size
+
+  def reader: () -> ::_Reader
+end

@@ -46,7 +46,15 @@ jobs:
           - steep-version: "2.2.0"
             rbs-version: "4.3.0"
           - steep-version: "2.2.1"
+            rbs-version: "4.3.0"
+          - steep-version: "2.2.1"
             rbs-version: "4.4.1"
+          - steep-version: "2.1.0"
+            rbs-version: "4.3.0"
+            layers: signatures
+          - steep-version: "2.1.0"
+            rbs-version: "4.4.1"
+            layers: signatures
     steps:
       - uses: actions/checkout@v6
       - uses: ruby/setup-ruby@v1
@@ -61,6 +69,7 @@ jobs:
           echo "RBS_GEM_DIRECTORY=$(ruby -e 'gem "rbs", "${{ matrix.rbs-version }}"; print Gem.loaded_specs["rbs"].full_gem_path')" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@v2
       - name: Run the smoke tests of Steep ${{ matrix.steep-version }} and the end-to-end cases with rbs ${{ matrix.rbs-version }}
+        if: matrix.layers != 'signatures'
         run: tools/run_smoke_tests.sh --steep-version=${{ matrix.steep-version }} --rbs-version=${{ matrix.rbs-version }}
       - name: Compare with the rbs gem ${{ matrix.rbs-version }} and Steep ${{ matrix.steep-version }}
-        run: tools/compare_with_rbs_and_steep.sh --steep-version=${{ matrix.steep-version }} --rbs-version=${{ matrix.rbs-version }}
+        run: tools/compare_with_rbs_and_steep.sh --steep-version=${{ matrix.steep-version }} --rbs-version=${{ matrix.rbs-version }} --layers=${{ matrix.layers || 'all' }}

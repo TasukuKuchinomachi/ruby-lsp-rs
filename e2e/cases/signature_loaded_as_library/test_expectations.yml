@@ -11,8 +11,28 @@
     severity: ERROR
     message: Type `::Foo` does not have method `no_such_method`
     code: Ruby::NoMethod
+  - range:
+      start:
+        line: 2
+        character: 18
+      end:
+        line: 2
+        character: 32
+    severity: ERROR
+    message: Type `::String` does not have method `no_such_method`
+    code: Ruby::NoMethod
 - file: foo.rb
   diagnostics:
+  - range:
+      start:
+        line: 1
+        character: 6
+      end:
+        line: 1
+        character: 9
+    severity: ERROR
+    message: Cannot find implementation of method `::Foo#hello`
+    code: Ruby::MethodDefinitionMissing
   - range:
       start:
         line: 2

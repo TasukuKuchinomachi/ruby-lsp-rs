@@ -636,16 +636,13 @@ impl Builder {
         Check::with_state(self, self.subtyping.clone())
     }
 
-    pub fn restart_fresh_variable_count(&self) {
+    pub fn forget_checked_file(&self) {
         reset_fresh_variable_count();
-        self.union_shape_cache
-            .borrow_mut()
-            .retain(|type_, _| !type_.mentions_fresh_variable());
         // Why not keep the shapes for the next file: an equal union written in another order
-        // takes the type of the cached shape in the messages of diagnostics, and then they
-        // would depend on the files that the thread has checked before.
+        // takes the type of the cached shape in the messages of diagnostics.
+        self.union_shape_cache.borrow_mut().clear();
         self.closed_shape_cache.borrow_mut().clear();
-        self.subtyping.forget_fresh_variables();
+        self.subtyping.forget_checked_file();
     }
 
     fn add_implicitly_returns_nil(

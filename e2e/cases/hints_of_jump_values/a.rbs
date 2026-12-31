@@ -1,0 +1,7 @@
+class Runner
+  def run: () { (Integer) -> void } -> String
+
+  def identity: [T] () { (T) -> T } -> Array[T]
+
+  def convert: () { () -> String } -> Integer
+end

@@ -1,0 +1,27 @@
+class Foo
+  def copy: () -> instance
+
+  def give: (instance) -> void
+
+  def forward: (instance) -> void
+
+  def target: (instance) -> void
+end
+
+class Bar
+  def annotated: () -> void
+
+  def of_receiver: () -> void
+
+  def in_block: () -> void
+end
+
+class Box[T]
+  def copy: () -> instance
+
+  def self.make: () -> instance
+end
+
+module Mod
+  def self.make: () -> Integer
+end

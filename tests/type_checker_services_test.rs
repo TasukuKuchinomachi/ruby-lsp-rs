@@ -402,6 +402,30 @@ fn links_the_other_definitions_of_a_duplicated_method_with_steep_2_2() {
 }
 
 #[test]
+fn leaves_the_other_definitions_of_a_duplicated_method_with_steep_2_1() {
+    let workspace = temporary_workspace("duplicated-method-with-steep-2-1");
+    std::fs::write(
+        workspace.join("sig/first.rbs"),
+        "class Twice\n  def name: () -> String\nend\n",
+    )
+    .unwrap();
+    std::fs::write(
+        workspace.join("sig/second.rbs"),
+        "class Twice\n  def name: () -> Integer\nend\n",
+    )
+    .unwrap();
+    let mut server = start_server_in(&workspace, json!({}));
+    let uris = ["sig/first.rbs", "sig/second.rbs"].map(|path| server.open(path));
+    let diagnostics: Vec<Value> = uris.iter().flat_map(|uri| server.type_diagnostics(uri)).collect();
+    assert!(!diagnostics.is_empty());
+    for diagnostic in diagnostics {
+        assert_eq!(diagnostic.get("relatedInformation"), None);
+    }
+    drop(server);
+    std::fs::remove_dir_all(&workspace).unwrap();
+}
+
+#[test]
 fn reports_signature_problems_in_signature_files() {
     let mut server = start_server();
     let uri = server.open("sig/invalid_signature.rbs");

@@ -32,20 +32,28 @@ rbs は上の「必要なもの」の順で決めた gem に合わせます。rb
 - rbs 4.3 から、module の self type に `singleton(C)` を書けます。self type から受け継いだメソッドの `instance` と `class` は、self type のクラスに置き換えます
 - rbs 4.4 から、解決できない型名を、同じ名前のトップレベルの型があっても報告します
 
-Steep 2.1.0 は rbs 4.2 以上を、Steep 2.2.x は rbs 4.3 以上を必要とするので、それより古い rbs との組み合わせはエラーにします。CI では、Steep・rbs の実物の gem と比べて、次の組み合わせで同じ結果になることを確かめています。
+rbs 4.3 からの構文のうち、次の 2 つは実物と違います。
+
+- `ruby-rbs` 0.3.0 が rbs 4.0 の parser なので、書きかけの `singleton(…)` などの構文エラーは、位置やメッセージがずれます。`"\xAB"` のような大文字の 16 進のエスケープは読めません
+- Steep 2.0 と 2.1 は、self type に `singleton(C)` を書いた module の検査中に内部エラーを起こします。`ruby-type-check` は、Steep 2.2 と同じ方法で検査を続けます
+
+Steep 2.1.0 は rbs 4.2 以上を、Steep 2.2.x は rbs 4.3 以上を必要とするので、それより古い rbs との組み合わせはエラーにします。CI では、次の組み合わせで同じ結果になることを確かめています。診断は、実物の Steep で保存した期待値と比べ、それ以外は実物の gem の出力と比べます。
 
 - Steep 2.2.1 と rbs 4.4.1
+- Steep 2.2.1 と rbs 4.3.0
 - Steep 2.2.0 と rbs 4.3.0
 - Steep 2.1.0 と rbs 4.2.0
 - Steep 2.0.0 と rbs 4.2.0
 - Steep 2.0.0 と rbs 4.1.3
+
+Steep 2.1.0 と rbs 4.3.0、4.4.1 の組み合わせは、RBS の読み込みと部分型の判定だけを比べています。
 
 Steep 2.2 では診断が次のように変わります。
 
 - `break` の値が、ブロックを受け取るメソッド呼び出しとループの型に入ります。`Ruby::ImplicitBreakValueMismatch` は無くなりました。`Steepfile` に残っていると Steep は警告を出しますが、`ruby-type-check` は警告を出さずに無視します
 - `next` の値が、ブロックの型に入ります
 - キーの値を調べると、record の union を絞り込みます
-- `class << self` と `def Foo.bar` の中の `instance` と `class` を、そのクラスの型として扱います
+- `class << self` と `def object.method` の中の `instance` と `class` を、そのクラスの型として扱います
 - 解決できない型名と、重複したメソッド定義を、書かれているすべての場所で報告します
 
 `Steepfile` は Ruby を実行せずに読みます。決まった書き方（`target`、`check`、`signature`、`ignore`、`library`、`repo_path`、`collection_config`、`configure_code_diagnostics`、`group` など）以外の `Steepfile` は読めず、読み込みのエラーとしてログに出します。

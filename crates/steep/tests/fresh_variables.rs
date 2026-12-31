@@ -52,7 +52,7 @@ fn collect_types(node: &Rc<Node>, typing: &steep::typing::Typing, types: &mut Ve
 }
 
 fn types_and_errors(checker: &Checker, source: &Source) -> Vec<String> {
-    checker.builder.restart_fresh_variable_count();
+    checker.builder.forget_checked_file();
     let typing = type_check(checker, source, None);
     let mut lines = Vec::new();
     if let Some(node) = &source.node {
@@ -118,4 +118,49 @@ fn a_file_is_typed_the_same_after_the_checker_has_checked_other_files() {
         "typed differently when checked again:\n{}",
         failures.join("\n")
     );
+}
+
+#[test]
+fn a_file_is_typed_the_same_as_by_a_checker_that_has_checked_nothing() {
+    steep::ruby_exception::install_panic_hook();
+    let Some(rbs_gem) = rbs_gem() else { return };
+    let directory = repository().join("fixtures/file_order");
+    let steepfile =
+        fs::read_to_string(directory.join("Steepfile")).expect("the Steepfile is readable");
+    let checked_in_order = |steep_version: SteepVersion, paths: &[&str]| -> Vec<String> {
+        let project = dsl::parse(&directory, &steepfile).expect("the Steepfile is read");
+        let mut service = TypeCheckService::load(
+            project,
+            &rbs_gem,
+            steep_version,
+            EnabledChecks::default(),
+            1,
+        )
+        .expect("the signatures load");
+        service.load_files().expect("the files are read");
+        let checker = service.checker("app").expect("the target has a checker");
+        paths
+            .iter()
+            .map(|path| {
+                let content = &service.source_files[Path::new(path)].content;
+                let source = Source::parse(path, content, steep_version)
+                    .ok()
+                    .expect("the file parses");
+                types_and_errors(&checker, &source)
+            })
+            .collect::<Vec<_>>()
+            .pop()
+            .expect("a file is checked")
+    };
+    for steep_version in [
+        SteepVersion::Version2_0_0,
+        SteepVersion::Version2_1_0,
+        SteepVersion::Version2_2_1,
+    ] {
+        assert_eq!(
+            checked_in_order(steep_version, &["a.rb", "b.rb"]),
+            checked_in_order(steep_version, &["b.rb"]),
+            "with Steep {steep_version}"
+        );
+    }
 }

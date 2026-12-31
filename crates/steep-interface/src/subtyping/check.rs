@@ -39,8 +39,8 @@ pub struct CheckState {
 }
 
 impl CheckState {
-    pub(crate) fn forget_fresh_variables(&self) {
-        self.cache.forget_fresh_variables();
+    pub(crate) fn forget_checked_file(&self) {
+        self.cache.forget_checked_file();
     }
 }
 
@@ -400,8 +400,11 @@ impl<'builder> Check<'builder> {
         if self.assumptions_size()? > abort_limit() {
             return Ok(SubtypingResult::failure(relation, FailureError::LoopAbort));
         }
-        let caches_only_success = self.builder.steep_version.caches_only_subtyping_success();
-        if caches_only_success && holds_trivially(&relation) {
+        let caches_success_without_trace = self
+            .builder
+            .steep_version
+            .caches_subtyping_success_without_trace();
+        if caches_success_without_trace && holds_trivially(&relation) {
             return Ok(SubtypingResult::success(relation));
         }
         let key = self.cache_key(&relation);
@@ -423,7 +426,7 @@ impl<'builder> Check<'builder> {
             return Ok(SubtypingResult::success(relation));
         }
         let result = self.push_assumption(&relation, || self.check_type0(relation.clone()))?;
-        let cached = if caches_only_success && result.is_success() {
+        let cached = if caches_success_without_trace && result.is_success() {
             SubtypingResult::success(relation)
         } else {
             result.clone()

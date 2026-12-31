@@ -1,0 +1,40 @@
+---
+- file: a.rb
+  diagnostics:
+  - range:
+      start:
+        line: 1
+        character: 0
+      end:
+        line: 1
+        character: 23
+    severity: ERROR
+    message: |-
+      Cannot assign a value of type `singleton(::Object)` to a constant of type `singleton(::AnnotatedAlias)`
+        singleton(::Object) <: singleton(::AnnotatedAlias)
+          singleton(::BasicObject) <: singleton(::AnnotatedAlias)
+            ::Class <: singleton(::AnnotatedAlias)
+              ::Module <: singleton(::AnnotatedAlias)
+                ::Object <: singleton(::AnnotatedAlias)
+                  ::BasicObject <: singleton(::AnnotatedAlias)
+    code: Ruby::IncompatibleAssignment
+  - range:
+      start:
+        line: 1
+        character: 39
+      end:
+        line: 1
+        character: 42
+    severity: WARNING
+    message: Type `::Old` is deprecated
+    code: RBS::DeprecatedTypeName
+  - range:
+      start:
+        line: 2
+        character: 16
+      end:
+        line: 2
+        character: 19
+    severity: ERROR
+    message: The constant is deprecated
+    code: Ruby::DeprecatedReference
