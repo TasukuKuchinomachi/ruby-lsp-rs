@@ -19,10 +19,10 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"
-      - name: Install rbs 4.2.0 for the core signatures
+      - name: Install rbs 4.4.1 for the core signatures
         run: |
-          gem install rbs --version 4.2.0 --no-document
-          echo "RBS_GEM_DIRECTORY=$(ruby -e 'gem "rbs", "4.2.0"; print Gem.loaded_specs["rbs"].full_gem_path')" >> "$GITHUB_ENV"
+          gem install rbs --version 4.4.1 --no-document
+          echo "RBS_GEM_DIRECTORY=$(ruby -e 'gem "rbs", "4.4.1"; print Gem.loaded_specs["rbs"].full_gem_path')" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -43,6 +43,10 @@ jobs:
             rbs-version: "4.2.0"
           - steep-version: "2.1.0"
             rbs-version: "4.2.0"
+          - steep-version: "2.2.0"
+            rbs-version: "4.3.0"
+          - steep-version: "2.2.1"
+            rbs-version: "4.4.1"
     steps:
       - uses: actions/checkout@v6
       - uses: ruby/setup-ruby@v1

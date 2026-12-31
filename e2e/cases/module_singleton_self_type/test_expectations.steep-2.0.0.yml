@@ -1,0 +1,14 @@
+---
+- file: a.rbs
+  diagnostics:
+  - range:
+      start:
+        line: 10
+        character: 22
+      end:
+        line: 10
+        character: 31
+    severity: ERROR
+    message: 'a.rbs:10:22...10:31: Syntax error: expected one of class/module/constant
+      name, token=`singleton` (kSINGLETON)'
+    code: RBS::SyntaxError

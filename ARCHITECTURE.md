@@ -70,7 +70,7 @@ The server uses the services of `crates/steep` as Steep's language server uses t
   `Command::Load`: the thread reads the `Steepfile` without running Ruby (a single `default` target checking `.` with
   signatures in `sig` when there is none), decides the Steep version from `Gemfile.lock` (`steep_gem.rs`), finds the rbs
   gem (`RBS_GEM_DIRECTORY`, the rbs of `Gemfile.lock`, or the newest supported one, `environment_loader.rs`), rejects
-  Steep 2.1.0 with rbs 4.1.x, loads the signatures of every target once, and answers `Event::Loaded`. Until then the requests answer
+  an rbs gem older than the Steep version requires, loads the signatures of every target once, and answers `Event::Loaded`. Until then the requests answer
   without type information.
 - `didOpen` and `didChange` send the whole text of `.rb` and `.rbs` documents as `Command::SetText`, applied as a
   `ContentChange`. A Ruby file is type checked again on the next query. A change of a `.rbs` file or of a file with inline

@@ -1,0 +1,17 @@
+class Foo
+  def self.build: () -> instance
+
+  def self.create: () -> instance
+
+  def self.find: () -> instance
+
+  def self.klass: () -> class
+
+  def self.other: () -> class
+
+  def copy: () -> instance
+end
+
+class Bar
+  def bar: () -> void
+end

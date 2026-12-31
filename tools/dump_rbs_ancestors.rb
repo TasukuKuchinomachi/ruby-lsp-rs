@@ -1,5 +1,5 @@
 rbs_version_argument = ARGV.find { |argument| argument.start_with?("--rbs-version=") }
-rbs_version = rbs_version_argument ? ARGV.delete(rbs_version_argument).delete_prefix("--rbs-version=") : "4.2.0"
+rbs_version = rbs_version_argument ? ARGV.delete(rbs_version_argument).delete_prefix("--rbs-version=") : "4.4.1"
 gem "rbs", rbs_version
 require "rbs"
 

@@ -5,9 +5,9 @@ use rbs_definition::{loader::RbsGem, rbs_version::RbsVersion};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum SteepVersion {
     Version2_0_0,
-    #[default]
     Version2_1_0,
     Version2_2_0,
+    #[default]
     Version2_2_1,
 }
 
@@ -19,7 +19,12 @@ pub enum LibraryFileExclusion {
 }
 
 impl SteepVersion {
-    pub const ALL: [SteepVersion; 2] = [SteepVersion::Version2_0_0, SteepVersion::Version2_1_0];
+    pub const ALL: [SteepVersion; 4] = [
+        SteepVersion::Version2_0_0,
+        SteepVersion::Version2_1_0,
+        SteepVersion::Version2_2_0,
+        SteepVersion::Version2_2_1,
+    ];
 
     pub fn parse(version: &str) -> Option<SteepVersion> {
         SteepVersion::ALL

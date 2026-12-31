@@ -18,8 +18,6 @@ use steep::{
     typing::Typing,
 };
 
-const STEEP_VERSIONS: [SteepVersion; 2] = [SteepVersion::Version2_0_0, SteepVersion::Version2_1_0];
-
 fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
@@ -296,7 +294,7 @@ fn inferring_more_than_steep_keeps_the_diagnostics_and_changes_types_only_throug
     let mut failures = Vec::new();
     let mut files = 0;
     let mut differences = 0;
-    for steep_version in STEEP_VERSIONS {
+    for steep_version in SteepVersion::ALL {
         for directory in project_directories() {
             let mut service = load_service(&rbs_gem, &directory, steep_version);
             for path in ruby_paths(&service) {
@@ -362,7 +360,7 @@ fn assert_types(
     path: &str,
     text: &str,
     rule: InferenceRule,
-    expected: [(SteepVersion, &str, &str); 2],
+    expected: [(SteepVersion, &str, &str); 4],
 ) {
     steep::ruby_exception::install_panic_hook();
     let Some(rbs_gem) = rbs_gem() else { return };
@@ -390,11 +388,11 @@ fn assert_types(
     }
 }
 
-fn same_in_both_versions<'a>(
+fn same_in_every_version<'a>(
     steep_type: &'a str,
     inferred_type: &'a str,
-) -> [(SteepVersion, &'a str, &'a str); 2] {
-    STEEP_VERSIONS.map(|steep_version| (steep_version, steep_type, inferred_type))
+) -> [(SteepVersion, &'a str, &'a str); 4] {
+    SteepVersion::ALL.map(|steep_version| (steep_version, steep_type, inferred_type))
 }
 
 #[test]
@@ -403,7 +401,7 @@ fn a_frozen_array_literal_assigned_to_a_constant_is_typed_with_the_constant_type
         "collection_literal_with_hint_of_self_returning_call.rb",
         "[{ name: \"a\" }].freeze",
         InferenceRule::CollectionLiteralWithHintOfSelfReturningCall,
-        same_in_both_versions(
+        same_in_every_version(
             "::Array[::Hash[::Symbol, ::String]]",
             "::Array[{ :name => ::String }]",
         ),
@@ -416,7 +414,7 @@ fn a_frozen_hash_literal_returned_from_a_method_returning_a_record_is_the_record
         "collection_literal_with_hint_of_self_returning_call.rb",
         "{ key:, label: }.freeze",
         InferenceRule::CollectionLiteralWithHintOfSelfReturningCall,
-        same_in_both_versions(
+        same_in_every_version(
             "::Hash[::Symbol, (::Symbol | ::String)]",
             "{ :key => ::Symbol, :label => ::String }",
         ),
@@ -429,7 +427,7 @@ fn a_frozen_array_literal_returned_from_a_method_returning_a_tuple_is_the_tuple(
         "collection_literal_with_hint_of_self_returning_call.rb",
         "[1, \"a\"].freeze",
         InferenceRule::CollectionLiteralWithHintOfSelfReturningCall,
-        same_in_both_versions("::Array[(::Integer | ::String)]", "[::Integer, ::String]"),
+        same_in_every_version("::Array[(::Integer | ::String)]", "[::Integer, ::String]"),
     );
 }
 
@@ -439,13 +437,13 @@ fn proc_is_typed_with_the_parameters_and_the_body_of_its_block() {
         "proc_type_from_block.rb",
         "proc { |value| value }",
         InferenceRule::ProcTypeFromBlock,
-        same_in_both_versions("::Proc", "^(untyped) -> untyped"),
+        same_in_every_version("::Proc", "^(untyped) -> untyped"),
     );
     assert_types(
         "proc_type_from_block.rb",
         "proc { 1 }.call",
         InferenceRule::ProcTypeFromBlock,
-        same_in_both_versions("untyped", "::Integer"),
+        same_in_every_version("untyped", "::Integer"),
     );
 }
 
@@ -455,7 +453,7 @@ fn a_numbered_reference_is_a_string() {
         "numbered_reference_as_string.rb",
         "$1",
         InferenceRule::NumberedReferenceAsString,
-        same_in_both_versions("(::String | nil)", "::String"),
+        same_in_every_version("(::String | nil)", "::String"),
     );
 }
 
@@ -465,18 +463,15 @@ fn it_is_the_block_parameter_also_under_steep_2_0() {
         "it_as_block_parameter.rb",
         "[1, 2].map { it * 2 }",
         InferenceRule::ItAsBlockParameter,
-        [
-            (
-                SteepVersion::Version2_0_0,
-                "::Array[untyped]",
-                "::Array[::Integer]",
-            ),
-            (
-                SteepVersion::Version2_1_0,
-                "::Array[::Integer]",
-                "::Array[::Integer]",
-            ),
-        ],
+        SteepVersion::ALL.map(|steep_version| {
+            let steep_type = match steep_version {
+                SteepVersion::Version2_0_0 => "::Array[untyped]",
+                SteepVersion::Version2_1_0
+                | SteepVersion::Version2_2_0
+                | SteepVersion::Version2_2_1 => "::Array[::Integer]",
+            };
+            (steep_version, steep_type, "::Array[::Integer]")
+        }),
     );
 }
 
@@ -491,7 +486,7 @@ fn an_instance_variable_without_a_declaration_is_typed_from_its_assignments() {
             "instance_variable_from_assignments.rb",
             text,
             InferenceRule::InstanceVariableFromAssignments,
-            same_in_both_versions("untyped", inferred_type),
+            same_in_every_version("untyped", inferred_type),
         );
     }
 }
