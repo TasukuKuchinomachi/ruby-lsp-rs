@@ -26,6 +26,6 @@ class Area
   def by_fetch: (shape) -> void
   def by_string_key: (circle_document | square_document) -> void
   def by_aliased_key: (round | square) -> void
-  def by_partly_literal_key: (partly_literal | circle) -> void
+  def by_partly_literal_key: (partly_literal | square) -> void
   def by_key_of_other_types: (circle | square | Hash[Symbol, Integer] | { other: Integer }) -> void
 end

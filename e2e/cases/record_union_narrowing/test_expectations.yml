@@ -330,18 +330,9 @@
         line: 100
         character: 24
     severity: ERROR
-    message: Type `bot` does not have method `no_such_method`
+    message: Type `({ :any => ::Integer, :type => (:circle | ::String) } | { :side
+      => ::Integer, :type => :square })` does not have method `no_such_method`
     code: Ruby::NoMethod
-  - range:
-      start:
-        line: 100
-        character: 25
-      end:
-        line: 100
-        character: 27
-    severity: ERROR
-    message: The branch is unreachable
-    code: Ruby::UnreachableBranch
   - range:
       start:
         line: 104
