@@ -28,7 +28,7 @@ use crate::{
     services::content_change::ContentChange,
     signature::{
         diagnostic::{Diagnostic, from_rbs_error},
-        validator::SignatureValidation,
+        validator::TypeNameValidation,
     },
     type_construction::{Checker, CheckerTables},
 };
@@ -45,7 +45,7 @@ pub struct LoadedSignatures {
     pub implicitly_returns_nil: bool,
     pub steep_version: SteepVersion,
     checker_tables: OnceLock<CheckerTables>,
-    signature_validation: OnceLock<SignatureValidation>,
+    signature_validation: OnceLock<TypeNameValidation>,
     rbs_index: OnceLock<RbsIndex>,
 }
 
@@ -84,9 +84,9 @@ impl LoadedSignatures {
         )
     }
 
-    pub fn signature_validation(&self) -> &SignatureValidation {
+    pub fn signature_validation(&self) -> &TypeNameValidation {
         self.signature_validation
-            .get_or_init(|| SignatureValidation::new(&self.environment))
+            .get_or_init(|| TypeNameValidation::new(&self.environment))
     }
 
     pub fn rbs_index(&self) -> &RbsIndex {
