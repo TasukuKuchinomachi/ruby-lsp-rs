@@ -639,7 +639,10 @@ impl<'service> GotoService<'service> {
         if self.service.project.target_for_source_path(path).is_some() {
             return Ok(true);
         }
-        if self.steep_version().skips_goto_in_files_of_no_target() {
+        if self
+            .steep_version()
+            .skips_inline_sources_in_ruby_definitions()
+        {
             Ok(false)
         } else {
             Err(runtime_error("RuntimeError"))
