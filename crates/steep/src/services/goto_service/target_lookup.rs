@@ -1,12 +1,15 @@
 use std::path::Path;
 
-use rbs_definition::{ast::TypeName, environment::ConstantEntry, location::Location};
+use rbs_definition::{
+    ast::{ClassDeclaration, Declaration, TypeName},
+    environment::ConstantEntry,
+};
 
 use crate::{
     method_name::MethodName,
     services::goto_service::{
         Goto, each_type_name,
-        location::{GotoError, GotoLocation, is_same_place, runtime_error},
+        location::{GotoError, GotoLocation, runtime_error},
         query::{Query, QueryFinder, QueryName, QuerySource, unique_queries},
     },
     services::type_check_service::TypeCheckService,
@@ -291,27 +294,20 @@ impl TargetLookup<'_> {
             else {
                 continue;
             };
-            // Why not push every declaration: the index of Steep is a set, and the declarations
-            // are equal when a target loads one file both as a signature and as a library.
-            // Steep also takes equal declarations of two files as one, and answers only the first.
-            let mut locations_of_target: Vec<&Location> = Vec::new();
-            for location in signatures
-                .rbs_index()
-                .type_declarations(name)
-                .iter()
-                .filter_map(|declaration| declaration.name_location())
-            {
-                if !locations_of_target
+            // Why not push every declaration: the index of Steep is a set.
+            let mut declarations_of_target: Vec<&Declaration> = Vec::new();
+            for declaration in signatures.rbs_index().type_declarations(name) {
+                if !declarations_of_target
                     .iter()
-                    .any(|existing| is_same_place(&self.service.project, existing, location))
+                    .any(|existing| is_same_element(existing, declaration))
                 {
-                    locations_of_target.push(location);
+                    declarations_of_target.push(declaration);
                 }
             }
             locations.extend(
-                locations_of_target
+                declarations_of_target
                     .into_iter()
-                    .cloned()
+                    .filter_map(|declaration| declaration.name_location().cloned())
                     .map(GotoLocation::Rbs),
             );
         }
@@ -326,4 +322,46 @@ fn unique(locations: Vec<GotoLocation>) -> Vec<GotoLocation> {
         }
     }
     unique
+}
+
+// Why not compare the members: a method has no hash of its own in rbs, so Steep takes the
+// declarations with members as different elements, even when they are the same declaration.
+fn is_same_element(left: &Declaration, right: &Declaration) -> bool {
+    match (left, right) {
+        (Declaration::Class(left), Declaration::Class(right)) => {
+            let super_class_of = |class: &ClassDeclaration| {
+                class
+                    .super_class
+                    .as_ref()
+                    .map(|super_class| (super_class.name.clone(), super_class.args.clone()))
+            };
+            left.members.is_empty()
+                && right.members.is_empty()
+                && left.type_parameters == right.type_parameters
+                && super_class_of(left) == super_class_of(right)
+        }
+        (Declaration::Module(left), Declaration::Module(right)) => {
+            left.members.is_empty()
+                && right.members.is_empty()
+                && left.type_parameters == right.type_parameters
+                && left.self_types.len() == right.self_types.len()
+                && left
+                    .self_types
+                    .iter()
+                    .zip(&right.self_types)
+                    .all(|(left, right)| left.same_type(right))
+        }
+        (Declaration::Interface(left), Declaration::Interface(right)) => {
+            left.members.is_empty()
+                && right.members.is_empty()
+                && left.type_parameters == right.type_parameters
+        }
+        (Declaration::TypeAlias(left), Declaration::TypeAlias(right)) => {
+            left.type_parameters == right.type_parameters && left.type_ == right.type_
+        }
+        (Declaration::ClassAlias(left), Declaration::ClassAlias(right)) => {
+            left.kind == right.kind && left.old_name == right.old_name
+        }
+        _ => false,
+    }
 }
