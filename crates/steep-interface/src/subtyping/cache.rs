@@ -31,12 +31,11 @@ impl Cache {
             .cloned()
     }
 
-    // Why not share every failure between files: an equal relation whose union is written in
-    // another order takes the trace of the cached failure in the messages of diagnostics, and
-    // then they would depend on the files that the thread has checked before.
+    // Why not share the failures between files: their traces have the unions in the order of the
+    // file that was checked first, and the messages of diagnostics would depend on the files that
+    // the thread has checked before.
     pub fn insert(&self, key: CacheKey, result: Rc<SubtypingResult>) {
-        let has_ordered_trace = !result.is_success() && key.relation_equals_one_in_another_order();
-        let (results, other_results) = if has_ordered_trace || key.mentions_fresh_variable() {
+        let (results, other_results) = if !result.is_success() || key.mentions_fresh_variable() {
             (&self.results_of_checked_file, &self.results)
         } else {
             (&self.results, &self.results_of_checked_file)
@@ -51,11 +50,6 @@ impl Cache {
 }
 
 impl CacheKey {
-    fn relation_equals_one_in_another_order(&self) -> bool {
-        self.relation.sub_type.equals_type_in_another_order()
-            || self.relation.super_type.equals_type_in_another_order()
-    }
-
     fn mentions_fresh_variable(&self) -> bool {
         [&self.relation.sub_type, &self.relation.super_type]
             .into_iter()
