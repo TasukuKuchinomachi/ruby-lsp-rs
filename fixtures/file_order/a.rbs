@@ -41,3 +41,9 @@ class C
   def unknown: (String | Integer) -> void
   def unknown_of_array: (Array[String | Integer]) -> void
 end
+
+class Shared
+  def s: (Symbol) -> void
+  def bounded_first: [T < Integer | String] (T) -> void
+  def bounded_second: [T < String | Integer] (T) -> void
+end
