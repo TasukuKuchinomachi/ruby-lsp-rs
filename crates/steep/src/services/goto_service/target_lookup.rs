@@ -179,7 +179,7 @@ impl TargetLookup<'_> {
         if self
             .query_finder
             .steep_version
-            .skips_goto_in_files_of_no_target()
+            .skips_inline_sources_in_ruby_definitions()
         {
             Ok(false)
         } else {

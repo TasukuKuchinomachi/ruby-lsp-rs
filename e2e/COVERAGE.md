@@ -112,7 +112,7 @@ smoke test で確かめられていても、smoke test が確かめていない�
 | `RBS::DuplicatedDeclaration` | smoke `diagnostics-rbs-duplicated` |
 | `RBS::UnknownTypeName` | smoke `diagnostics-rbs`、`unexpected` |
 | `RBS::InvalidTypeApplication` | smoke `diagnostics-rbs` |
-| `RBS::UnsatisfiableTypeApplication` | e2e `unsatisfiable_type_application` |
+| `RBS::UnsatisfiableTypeApplication` | e2e `unsatisfiable_type_application`、`type_arguments_and_deprecation_of_ancestors`（superclass、include、extend、interface の include） |
 | `RBS::InvalidMethodOverload` | smoke `diagnostics-rbs` |
 | `RBS::UnknownMethodAlias` | smoke `diagnostics-rbs` |
 | `RBS::DuplicatedMethodDefinition` | smoke `diagnostics-rbs` |
@@ -134,7 +134,7 @@ smoke test で確かめられていても、smoke test が確かめていない�
 | `RBS::CyclicClassAliasDefinitionError` | e2e `cyclic_class_alias_definition` |
 | `RBS::TypeParamDefaultReferenceError` | e2e `type_parameter_default_reference_error` |
 | `RBS::UnsatisfiableGenericsDefaultType` | e2e `unsatisfiable_generics_default_type` |
-| `RBS::DeprecatedTypeName` | e2e `deprecated_type_name` |
+| `RBS::DeprecatedTypeName` | e2e `deprecated_type_name`、`type_arguments_and_deprecation_of_ancestors`（開き直したクラス、superclass、include） |
 | `RBS::InlineDiagnostic` | e2e `inline_diagnostic`（未使用の注釈、トップレベルのメソッド定義、注釈の構文エラー） |
 | `RBS::UnexpectedError` | 対象外。Steep や rbs の不具合でだけ出る |
 | `RBS::VariableDuplicationError` | 対象外。`InstanceVariableDuplicationError` と `ClassInstanceVariableDuplicationError` の親クラスで、これ自体は出ない |

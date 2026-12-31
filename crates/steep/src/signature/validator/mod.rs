@@ -72,13 +72,12 @@ fn upper_bounds(builder: &Builder, parameters: &[TypeParameter]) -> Vec<(String,
         .collect()
 }
 
-fn ancestor_to_type(ancestor: &Ancestor, builder: &Builder) -> Type {
-    let (name, args) = match ancestor {
-        Ancestor::Singleton { name } => return Type::Singleton(name.clone()),
-        Ancestor::Instance { name, args, .. } => (name, args),
+fn ancestor_to_type(ancestor: &Ancestor, builder: &Builder) -> Option<Type> {
+    let Ancestor::Instance { name, args, .. } = ancestor else {
+        return None;
     };
     let args = args.iter().map(|arg| builder.factory.type_(arg)).collect();
-    if name.kind() == TypeNameKind::Interface {
+    Some(if name.kind() == TypeNameKind::Interface {
         Type::Interface {
             name: name.clone(),
             args,
@@ -88,7 +87,7 @@ fn ancestor_to_type(ancestor: &Ancestor, builder: &Builder) -> Type {
             name: name.clone(),
             args,
         }
-    }
+    })
 }
 
 struct ModuleTypes {
@@ -454,7 +453,7 @@ impl<'builder> Validator<'builder> {
         {
             let mut types: Vec<Type> = self_types
                 .iter()
-                .map(|ancestor| ancestor_to_type(ancestor, self.builder))
+                .filter_map(|ancestor| ancestor_to_type(ancestor, self.builder))
                 .collect();
             types.push(self_type);
             self_type = Type::intersection(types);
@@ -475,12 +474,13 @@ impl<'builder> Validator<'builder> {
             for self_ancestor in ancestor_ancestors.self_types.iter().flatten() {
                 let substitution =
                     Substitution::build(&ancestor_ancestors.params, &args, None, None, None);
-                let constraint = ancestor_to_type(self_ancestor, self.builder);
-                relations.push((
-                    self_type.clone(),
-                    constraint.substitute(&substitution),
-                    ancestor.clone(),
-                ));
+                if let Some(constraint) = ancestor_to_type(self_ancestor, self.builder) {
+                    relations.push((
+                        self_type.clone(),
+                        constraint.substitute(&substitution),
+                        ancestor.clone(),
+                    ));
+                }
             }
         }
         Ok(relations)

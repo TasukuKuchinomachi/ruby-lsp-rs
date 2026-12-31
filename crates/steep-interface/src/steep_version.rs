@@ -48,12 +48,8 @@ impl SteepVersion {
         self >= SteepVersion::Version2_1_0
     }
 
-    pub fn skips_goto_in_files_of_no_target(self) -> bool {
+    pub fn skips_inline_sources_in_ruby_definitions(self) -> bool {
         self >= SteepVersion::Version2_1_0
-    }
-
-    pub fn requires_singleton_definitions_of_singleton_classes(self) -> bool {
-        self < SteepVersion::Version2_1_0
     }
 
     pub fn converts_tuples_with_to_ary(self) -> bool {

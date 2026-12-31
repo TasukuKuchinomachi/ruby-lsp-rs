@@ -1,0 +1,39 @@
+class NumberBox[T < Numeric]
+end
+
+class InheritsStringBox < NumberBox[String]
+end
+
+module NumberMixin[T < Numeric]
+end
+
+class IncludesStringMixin
+  include NumberMixin[String]
+end
+
+class ExtendsStringMixin
+  extend NumberMixin[String]
+end
+
+interface _NumberBox[T < Numeric]
+end
+
+interface _StringBox
+  include _NumberBox[String]
+end
+
+%a{deprecated} class Old
+end
+
+class Old
+end
+
+class InheritsOld < Old
+end
+
+%a{deprecated} module OldMixin
+end
+
+class IncludesOldMixin
+  include OldMixin
+end
