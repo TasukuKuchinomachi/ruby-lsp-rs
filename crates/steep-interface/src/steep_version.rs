@@ -93,7 +93,7 @@ impl SteepVersion {
         self >= SteepVersion::Version2_2_0
     }
 
-    pub fn caches_only_subtyping_success(self) -> bool {
+    pub fn caches_subtyping_success_without_trace(self) -> bool {
         self >= SteepVersion::Version2_2_0
     }
 
