@@ -174,6 +174,10 @@ mod tests {
             Some(RbsVersion::Version4_2)
         );
         assert_eq!(
+            RbsVersion::of_release("4.3.0"),
+            Some(RbsVersion::Version4_3)
+        );
+        assert_eq!(
             RbsVersion::of_release("4.4.1"),
             Some(RbsVersion::Version4_4)
         );
