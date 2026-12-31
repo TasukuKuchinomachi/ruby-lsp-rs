@@ -4,7 +4,7 @@ use rbs_definition::{
     collections::{HashSet, IndexMap},
     loader::RbsGem,
 };
-use steep_interface::steep_version::SteepVersion;
+use steep_interface::steep_version::{LibraryFileExclusion, SteepVersion};
 
 use crate::{
     environment_loader,
@@ -48,24 +48,22 @@ impl LibraryFiles {
 
     pub fn is_signature_of_project(&self, project: &Project, path: &Path) -> bool {
         let absolute_path = project.absolute_path(path);
-        match self.steep_version {
-            SteepVersion::Version2_0_0 | SteepVersion::Version2_1_0 => true,
-            SteepVersion::Version2_2_0 => !self
+        match self.steep_version.library_file_exclusion() {
+            LibraryFileExclusion::Nowhere => true,
+            LibraryFileExclusion::FromEveryTarget => !self
                 .paths_by_target_name
                 .values()
                 .any(|paths| paths.contains(&absolute_path)),
-            SteepVersion::Version2_2_1 => !project
+            LibraryFileExclusion::FromTargetOfLibrary => !project
                 .target_for_signature_path(path)
                 .is_some_and(|owner| self.is_library_of(&owner.name, &absolute_path)),
         }
     }
 
     pub fn loads_as_signature(&self, project: &Project, target_name: &str, path: &Path) -> bool {
-        let is_library_of_target = match self.steep_version {
-            SteepVersion::Version2_0_0
-            | SteepVersion::Version2_1_0
-            | SteepVersion::Version2_2_0 => false,
-            SteepVersion::Version2_2_1 => {
+        let is_library_of_target = match self.steep_version.library_file_exclusion() {
+            LibraryFileExclusion::Nowhere | LibraryFileExclusion::FromEveryTarget => false,
+            LibraryFileExclusion::FromTargetOfLibrary => {
                 self.is_library_of(target_name, &project.absolute_path(path))
             }
         };

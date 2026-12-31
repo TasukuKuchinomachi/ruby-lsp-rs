@@ -17,7 +17,6 @@ use crate::{
     },
     typing::Typing,
 };
-use steep_interface::steep_version::SteepVersion;
 
 #[derive(Clone)]
 pub struct Result {
@@ -488,7 +487,11 @@ impl<'checker> LogicTypeInterpreter<'checker> {
     }
 
     fn record_discriminant(&self, env: &TypeEnv, node: &Node) -> Option<RecordDiscriminant> {
-        if self.checker.builder.steep_version < SteepVersion::Version2_2_0
+        if !self
+            .checker
+            .builder
+            .steep_version
+            .narrows_record_unions_by_keys()
             || node.child_symbol(1) != Some("[]")
             || node.children.len() != 3
         {
@@ -862,14 +865,12 @@ impl<'checker> LogicTypeInterpreter<'checker> {
                                 false_types.push(type_.clone());
                             }
                         } else {
-                            let literal_can_be_value = match self.checker.builder.steep_version {
-                                SteepVersion::Version2_0_0 => false,
-                                SteepVersion::Version2_1_0
-                                | SteepVersion::Version2_2_0
-                                | SteepVersion::Version2_2_1 => {
-                                    self.subtyping(&literal_type, type_)
-                                }
-                            };
+                            let literal_can_be_value = self
+                                .checker
+                                .builder
+                                .steep_version
+                                .compares_literals_by_subtyping()
+                                && self.subtyping(&literal_type, type_);
                             if !for_receiver || literal_can_be_value {
                                 true_types.push(literal_type);
                             }

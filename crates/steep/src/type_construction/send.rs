@@ -4,7 +4,6 @@ use rbs_definition::{
     ast::{MemberKind, MethodKind},
     definition_builder::{DefinitionMember, TypeDefinition},
 };
-use steep_interface::steep_version::SteepVersion;
 use steep_interface::{
     builder::{Entry, Overload},
     method_type::{MethodType, TypeParam},
@@ -453,7 +452,7 @@ impl<'checker> TypeConstruction<'checker> {
                     match pure {
                         Some(pure) => {
                             let keeps_refined_type = |type_: &Type| {
-                                self.steep_version() < SteepVersion::Version2_2_0
+                                !self.steep_version().checks_refined_types_of_pure_calls()
                                     || matches!(call.return_type, Type::Any)
                                     || constr.no_subtyping(&call.return_type, type_).is_some()
                             };
@@ -838,8 +837,9 @@ impl<'checker> TypeConstruction<'checker> {
                     let usable_hint = hint.filter(|hint| {
                         !free_variables.is_empty() && free_variables_subset(hint, self.self_type())
                     });
-                    let solves_hint_after_body = self.steep_version()
-                        >= SteepVersion::Version2_2_0
+                    let solves_hint_after_body = self
+                        .steep_version()
+                        .solves_hints_after_block_bodies()
                         && !free_variables
                             .iter()
                             .any(|variable| is_parameter_variable(&method_type, variable));
@@ -1201,11 +1201,10 @@ impl<'checker> TypeConstruction<'checker> {
                     }
                 } else if arg.is_compatible() {
                     if let Some(block_pass) = &arg.node {
-                        let hint = match self.steep_version() {
-                            SteepVersion::Version2_0_0 => arg.node_type(),
-                            SteepVersion::Version2_1_0
-    | SteepVersion::Version2_2_0
-    | SteepVersion::Version2_2_1 => arg.proc_type(),
+                        let hint = if self.steep_version().hints_block_arguments_with_procs() {
+                            arg.proc_type()
+                        } else {
+                            arg.node_type()
                         };
                         let pair = constr.synthesize(block_pass, hint.as_ref(), false);
                         constr = pair.constr.clone();

@@ -1017,7 +1017,7 @@ impl LocatedDiagnostic {
     }
 
     fn of_signature(diagnostic: &SignatureDiagnostic, steep_version: SteepVersion) -> Option<LocatedDiagnostic> {
-        let related_locations = if steep_version >= SteepVersion::Version2_2_0 {
+        let related_locations = if steep_version.relates_signature_problems_to_other_locations() {
             diagnostic.related_locations.clone()
         } else {
             Vec::new()

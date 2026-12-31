@@ -3,7 +3,7 @@ use std::{
     sync::atomic::{AtomicUsize, Ordering},
 };
 
-use steep_interface::{steep_version::SteepVersion, types::Type};
+use steep_interface::types::Type;
 
 use super::{Pair, TypeConstruction};
 use crate::{
@@ -413,7 +413,11 @@ impl<'logic, 'checker> CaseWhen<'logic, 'checker> {
         }
         env.get_node(value_node)?;
         let type_ = env.get(&self.var_name);
-        if self.initial_constr.steep_version() >= SteepVersion::Version2_2_0 {
+        if self
+            .initial_constr
+            .steep_version()
+            .refines_pure_calls_of_case_values()
+        {
             let type_ = type_.unwrap_or_else(|| ruby_exception::raise_runtime_error(""));
             return Some(self.logic.refine_pure_call(env, value_node, type_));
         }

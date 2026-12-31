@@ -1720,7 +1720,7 @@ impl<'checker> TypeConstruction<'checker> {
     }
 
     pub fn includes_jump_values_in_types(&self) -> bool {
-        self.steep_version() >= SteepVersion::Version2_2_0
+        self.steep_version().includes_jump_values_in_types()
     }
 
     pub fn jump_values(
@@ -2138,7 +2138,7 @@ impl<'checker> TypeConstruction<'checker> {
             let mut tuples =
                 self.select_flatten_types(hint, |type_| matches!(type_, Type::Tuple(_)));
             if tuples.is_empty()
-                && self.steep_version() >= SteepVersion::Version2_1_0
+                && self.steep_version().converts_array_hints_with_to_ary()
                 && let Some(converted) = self.try_convert(hint, "to_ary")
             {
                 tuples =

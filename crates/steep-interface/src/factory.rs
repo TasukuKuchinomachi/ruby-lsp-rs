@@ -191,7 +191,7 @@ impl Factory {
     }
 
     fn has_undefined_type_name(&self, type_: &ast::Type) -> bool {
-        if self.steep_version < SteepVersion::Version2_2_0 {
+        if !self.steep_version.treats_undefined_type_names_as_untyped() {
             return false;
         }
         match type_ {

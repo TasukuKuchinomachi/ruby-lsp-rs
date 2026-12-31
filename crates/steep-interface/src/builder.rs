@@ -1202,7 +1202,7 @@ impl Builder {
                 types.last().cloned().unwrap_or(Type::Nil),
             ))],
         ));
-        if self.steep_version >= SteepVersion::Version2_1_0 {
+        if self.steep_version.converts_tuples_with_to_ary() {
             raw.insert(RawEntry::public(
                 "to_ary",
                 vec![Overload::new(method_type(
@@ -1317,7 +1317,7 @@ impl Builder {
     }
 
     fn has_closed_shape(&self, type_: &Type) -> bool {
-        self.steep_version >= SteepVersion::Version2_2_0
+        self.steep_version.shares_shapes_between_contexts()
             && !type_.depends_on_context()
             && self.has_shape_independent_of_config(type_)
     }

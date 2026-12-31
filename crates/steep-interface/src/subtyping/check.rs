@@ -9,7 +9,6 @@ use rbs_definition::{collections::HashMap, errors::RbsError};
 use crate::{
     builder::{Builder, Config, Entry, Shape},
     method_type::{Block, Function, MethodType, Params, PositionalKind, TypeParam},
-    steep_version::SteepVersion,
     substitution::Substitution,
     subtyping::{
         cache::{Cache, CacheKey},
@@ -401,7 +400,7 @@ impl<'builder> Check<'builder> {
         if self.assumptions_size()? > abort_limit() {
             return Ok(SubtypingResult::failure(relation, FailureError::LoopAbort));
         }
-        let caches_only_success = self.builder.steep_version >= SteepVersion::Version2_2_0;
+        let caches_only_success = self.builder.steep_version.caches_only_subtyping_success();
         if caches_only_success && holds_trivially(&relation) {
             return Ok(SubtypingResult::success(relation));
         }
@@ -434,7 +433,10 @@ impl<'builder> Check<'builder> {
     }
 
     fn cache_key(&self, relation: &Relation<Type>) -> CacheKey {
-        let shares_between_contexts = self.builder.steep_version >= SteepVersion::Version2_2_0
+        let shares_between_contexts = self
+            .builder
+            .steep_version
+            .shares_subtyping_results_between_contexts()
             && !relation.sub_type.depends_on_context()
             && !relation.super_type.depends_on_context();
         if shares_between_contexts {
@@ -639,7 +641,10 @@ impl<'builder> Check<'builder> {
             return Ok(any.finish());
         }
         if let Type::Union(super_types) = super_type {
-            if self.builder.steep_version >= SteepVersion::Version2_2_0
+            if self
+                .builder
+                .steep_version
+                .finds_literals_in_unions_by_equality()
                 && matches!(sub_type, Type::Literal(_))
                 && !super_type.depends_on_context()
                 && super_types.contains(sub_type)

@@ -66,8 +66,8 @@ impl RbsIndex {
                     }
                 };
                 index.add_type_declaration(name, declaration_value);
-                let indexes_only_methods =
-                    declaration.declared_in_ruby() && steep_version < SteepVersion::Version2_2_0;
+                let indexes_only_methods = declaration.declared_in_ruby()
+                    && !steep_version.indexes_every_member_declared_in_ruby();
                 for member in members {
                     index.member(name, member, indexes_only_methods);
                 }

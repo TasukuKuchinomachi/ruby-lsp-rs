@@ -250,7 +250,7 @@ pub fn no_method(
     method: &str,
     steep_version: SteepVersion,
 ) -> Diagnostic {
-    let locates_numbered_blocks = steep_version >= SteepVersion::Version2_1_0;
+    let locates_numbered_blocks = steep_version.locates_missing_methods_of_numbered_blocks();
     let location = match node.type_ {
         "send" => node.location.operator.or(node.location.selector),
         "block" => node.child_node(0).and_then(|send| send.location.selector),

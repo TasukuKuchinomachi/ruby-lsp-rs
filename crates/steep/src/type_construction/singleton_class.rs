@@ -14,7 +14,6 @@ use crate::{
         type_env::TypeEnv,
     },
 };
-use steep_interface::steep_version::SteepVersion;
 
 impl<'checker> TypeConstruction<'checker> {
     pub fn meta_type(&self, type_: &Type) -> Option<Type> {
@@ -76,7 +75,10 @@ impl<'checker> TypeConstruction<'checker> {
             defined_instance_methods: Rc::default(),
             defined_module_methods: Rc::default(),
         };
-        if self.steep_version() == SteepVersion::Version2_0_0 {
+        if self
+            .steep_version()
+            .requires_singleton_definitions_of_singleton_classes()
+        {
             or_raise(definition_builder.build_singleton(&module_context.class_name));
         }
         let mut type_env = TypeEnv::new(self.context.type_env.constant_env.clone());
@@ -91,10 +93,16 @@ impl<'checker> TypeConstruction<'checker> {
             .unwrap_or_else(|| Type::Singleton(rbs_definition::ast::TypeName::parse("::Class")));
         let class_name = module_context.class_name.clone();
         let (body_instance_type, body_class_type) = match &instance_type_of_receiver {
-            Type::Singleton(name) if self.steep_version() >= SteepVersion::Version2_2_0 => (
-                self.builder().factory.instance_type(name),
-                instance_type_of_receiver.clone(),
-            ),
+            Type::Singleton(name)
+                if self
+                    .steep_version()
+                    .types_singleton_class_bodies_by_receiver() =>
+            {
+                (
+                    self.builder().factory.instance_type(name),
+                    instance_type_of_receiver.clone(),
+                )
+            }
             _ => (
                 module_context.instance_type.clone(),
                 module_context.module_type.clone(),

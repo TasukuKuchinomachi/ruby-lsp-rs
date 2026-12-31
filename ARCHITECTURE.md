@@ -45,14 +45,17 @@ the type parameters of a class or module declaration with those of the entry (`C
 superclass and the self types too, and renames the bounds of renamed type parameters (`AST::TypeParam.rename`), rbs 4.3
 accepts `singleton(C)` as the self type of a module, and rbs 4.4 rejects the type names that were not resolved.
 Each difference is a method of `RbsVersion` that tells what the version does, such as `aligns_super_class_arguments`, so
-the definition builders never compare versions, and adding a version means filling in the `match` of each method.
+the definition builders never compare versions. `SteepVersion` has the same kind of methods for `crates/steep-interface` and
+`crates/steep`.
 
 The signatures are parsed with the `ruby-rbs` crate, whose latest release, 0.3.0, has the parser of rbs 4.0. `parse.rs`
 replaces `singleton(` and `)` of a module self type with spaces before parsing it, and remembers where they were.
 
-Steep 2.2 validates signatures by walking the declarations of a file (`signature/declaration_validator.rs`), and the older
-versions by the names that the file declares (`signature/validator.rs`). It also answers jumps from an index of every
-file (`services/goto_resolver.rs`) instead of asking each target (`services/goto_service.rs`).
+Where Steep 2.2 replaced a whole procedure, each procedure implements a trait, and one function chooses between them.
+`SignatureValidation` walks the declarations of a file (`signature/validator/declaration_validator.rs`) for Steep 2.2, and
+the names that the file declares (`signature/validator/type_name_validator.rs`) for the older versions. `Goto` looks up an
+index of every file (`services/goto_service/resolver.rs`) for Steep 2.2, and asks each target
+(`services/goto_service/target_lookup.rs`) for the older versions.
 
 The server uses the services of `crates/steep` as Steep's language server uses them, through `src/type_checking/`:
 

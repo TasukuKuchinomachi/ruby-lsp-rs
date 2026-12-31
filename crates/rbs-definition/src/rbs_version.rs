@@ -43,129 +43,75 @@ impl RbsVersion {
     }
 
     pub fn skips_aligning_same_type_parameter_names(self) -> bool {
-        match self {
-            RbsVersion::Version4_1 => false,
-            RbsVersion::Version4_2 | RbsVersion::Version4_3 | RbsVersion::Version4_4 => true,
-        }
+        self >= RbsVersion::Version4_2
     }
 
     pub fn aligns_super_class_arguments(self) -> bool {
-        match self {
-            RbsVersion::Version4_1 => false,
-            RbsVersion::Version4_2 | RbsVersion::Version4_3 | RbsVersion::Version4_4 => true,
-        }
+        self >= RbsVersion::Version4_2
     }
 
     pub fn aligns_module_self_types(self) -> bool {
-        match self {
-            RbsVersion::Version4_1 => false,
-            RbsVersion::Version4_2 | RbsVersion::Version4_3 | RbsVersion::Version4_4 => true,
-        }
+        self >= RbsVersion::Version4_2
     }
 
     pub fn deduplicates_module_self_types_with_locations(self) -> bool {
-        match self {
-            RbsVersion::Version4_1 => false,
-            RbsVersion::Version4_2 | RbsVersion::Version4_3 | RbsVersion::Version4_4 => true,
-        }
+        self >= RbsVersion::Version4_2
     }
 
     pub fn renames_bounds_from_old_type_parameter_names(self) -> bool {
-        match self {
-            RbsVersion::Version4_1 => false,
-            RbsVersion::Version4_2 | RbsVersion::Version4_3 | RbsVersion::Version4_4 => true,
-        }
+        self >= RbsVersion::Version4_2
     }
 
     pub fn accepts_singleton_module_self_types(self) -> bool {
-        match self {
-            RbsVersion::Version4_1 | RbsVersion::Version4_2 => false,
-            RbsVersion::Version4_3 | RbsVersion::Version4_4 => true,
-        }
+        self >= RbsVersion::Version4_3
     }
 
     pub fn substitutes_types_of_composed_substitution(self) -> bool {
-        match self {
-            RbsVersion::Version4_1 | RbsVersion::Version4_2 => false,
-            RbsVersion::Version4_3 | RbsVersion::Version4_4 => true,
-        }
+        self >= RbsVersion::Version4_3
     }
 
     pub fn substitutes_instance_and_class_of_self_types(self) -> bool {
-        match self {
-            RbsVersion::Version4_1 | RbsVersion::Version4_2 => false,
-            RbsVersion::Version4_3 | RbsVersion::Version4_4 => true,
-        }
+        self >= RbsVersion::Version4_3
     }
 
     pub fn reports_unknown_type_names_as_written(self) -> bool {
-        match self {
-            RbsVersion::Version4_1 | RbsVersion::Version4_2 => false,
-            RbsVersion::Version4_3 | RbsVersion::Version4_4 => true,
-        }
+        self >= RbsVersion::Version4_3
     }
 
     pub fn resolves_absolute_names_without_context(self) -> bool {
-        match self {
-            RbsVersion::Version4_1 | RbsVersion::Version4_2 => false,
-            RbsVersion::Version4_3 | RbsVersion::Version4_4 => true,
-        }
+        self >= RbsVersion::Version4_3
     }
 
     pub fn ignores_wildcard_use_of_empty_namespace(self) -> bool {
-        match self {
-            RbsVersion::Version4_1 | RbsVersion::Version4_2 => false,
-            RbsVersion::Version4_3 | RbsVersion::Version4_4 => true,
-        }
+        self >= RbsVersion::Version4_3
     }
 
     pub fn locates_unknown_inline_alias_at_declaration(self) -> bool {
-        match self {
-            RbsVersion::Version4_1 | RbsVersion::Version4_2 => false,
-            RbsVersion::Version4_3 | RbsVersion::Version4_4 => true,
-        }
+        self >= RbsVersion::Version4_3
     }
 
     pub fn checks_recursion_through_singleton_super_classes(self) -> bool {
-        match self {
-            RbsVersion::Version4_1 | RbsVersion::Version4_2 => false,
-            RbsVersion::Version4_3 | RbsVersion::Version4_4 => true,
-        }
+        self >= RbsVersion::Version4_3
     }
 
     pub fn skips_variance_without_type_parameters(self) -> bool {
-        match self {
-            RbsVersion::Version4_1 | RbsVersion::Version4_2 => false,
-            RbsVersion::Version4_3 | RbsVersion::Version4_4 => true,
-        }
+        self >= RbsVersion::Version4_3
     }
 
     pub fn rejects_unresolved_type_names(self) -> bool {
-        match self {
-            RbsVersion::Version4_1 | RbsVersion::Version4_2 | RbsVersion::Version4_3 => false,
-            RbsVersion::Version4_4 => true,
-        }
+        self >= RbsVersion::Version4_4
     }
 
     pub fn substitutes_variables_as_type_parameter_bounds(self) -> bool {
-        match self {
-            RbsVersion::Version4_1 | RbsVersion::Version4_2 | RbsVersion::Version4_3 => false,
-            RbsVersion::Version4_4 => true,
-        }
+        self >= RbsVersion::Version4_4
     }
 
     pub fn keeps_singleton_new_of_class(self) -> bool {
-        match self {
-            RbsVersion::Version4_1 | RbsVersion::Version4_2 | RbsVersion::Version4_3 => false,
-            RbsVersion::Version4_4 => true,
-        }
+        self >= RbsVersion::Version4_4
     }
 
     pub fn allows_instance_variable_of_module_included_twice(self) -> bool {
-        match self {
-            RbsVersion::Version4_1 | RbsVersion::Version4_2 | RbsVersion::Version4_3 => false,
-            RbsVersion::Version4_4 => true,
-        }
+        self >= RbsVersion::Version4_4
     }
 
     pub fn supported_names() -> String {

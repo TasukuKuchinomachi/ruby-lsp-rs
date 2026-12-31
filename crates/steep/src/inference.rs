@@ -1,7 +1,7 @@
 use std::rc::Rc;
 
 use rbs_definition::collections::HashMap;
-use steep_interface::{steep_version::SteepVersion, types::Type};
+use steep_interface::types::Type;
 
 use crate::{
     ruby::node::{Child, Location, MapKind, Node, NodeId},
@@ -150,7 +150,7 @@ impl Inference {
             ..Inference::steep()
         };
         let source = if rules.contains(InferenceRule::ItAsBlockParameter)
-            && checker.builder.steep_version == SteepVersion::Version2_0_0
+            && !checker.builder.steep_version.parses_ruby_3_4()
         {
             let (source, nodes) = with_it_block_parameters(source);
             inference.it_block_parameter_nodes = nodes;

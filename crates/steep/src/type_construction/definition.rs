@@ -11,7 +11,6 @@ use steep_interface::{
         Block, Function, KeywordParams, MethodType, Params, PositionalKind, PositionalParam,
         TypeParam,
     },
-    steep_version::SteepVersion,
     substitution::Substitution,
     types::{Type, fresh_variable_name},
 };
@@ -1017,7 +1016,9 @@ impl<'checker> TypeConstruction<'checker> {
                 singleton: false,
                 method_name: method_name.to_string(),
             },
-            Some(_) if self.steep_version() >= SteepVersion::Version2_2_0 => CallContext::Unknown,
+            Some(_) if self.steep_version().accepts_any_self_type_of_methods() => {
+                CallContext::Unknown
+            }
             Some(self_type) => {
                 ruby_exception::raise_runtime_error(format!("Unexpected self_type: {self_type}"))
             }
@@ -1056,7 +1057,10 @@ impl<'checker> TypeConstruction<'checker> {
                 self.context.class_type.clone(),
             )
         };
-        if self.steep_version() < SteepVersion::Version2_2_0 {
+        if !self
+            .steep_version()
+            .derives_instance_and_class_from_self_type()
+        {
             return types_of_context();
         }
         self_type
