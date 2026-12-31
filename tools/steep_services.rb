@@ -36,13 +36,18 @@ module SteepServices
     service
   end
 
-  # Why not pass every path: the language server of Steep 2.2.0 drops the changes of the
-  # files that a target loads as a library before they reach the service.
+  # Why not pass every path: the language server drops the changes of library files before they
+  # reach the service. Steep 2.2.0 drops the files that any target loads as a library, and
+  # Steep 2.2.1 those that the target of the signature loads.
   def paths_except_libraries(project, service, paths)
-    return paths unless Steep::VERSION == "2.2.0"
+    version = Gem::Version.new(Steep::VERSION)
+    return paths if version < Gem::Version.new("2.2.0")
 
-    library_paths = service.signature_services.each_value.flat_map { |signature_service| signature_service.env_rbs_paths.to_a }
-    paths.reject { |path| library_paths.include?(project.absolute_path(path)) }
+    paths.reject do |path|
+      services = service.signature_services
+      services = services.slice(project.target_for_signature_path(path)&.name) if version >= Gem::Version.new("2.2.1")
+      services.each_value.any? { |signature_service| signature_service.env_rbs_paths.include?(project.absolute_path(path)) }
+    end
   end
 
   def query_positions(text)

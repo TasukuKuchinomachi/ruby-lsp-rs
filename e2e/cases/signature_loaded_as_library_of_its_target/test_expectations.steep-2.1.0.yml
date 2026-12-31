@@ -9,7 +9,7 @@
         line: 1
         character: 32
     severity: ERROR
-    message: Type `::String` does not have method `no_such_method`
+    message: Type `void` does not have method `no_such_method`
     code: Ruby::NoMethod
 - file: foo.rb
   diagnostics:
@@ -21,6 +21,6 @@
         line: 3
         character: 3
     severity: ERROR
-    message: 'UnexpectedError: <test directory>/repository/foo/0/foo.rbs:2:2...2:25:
-      ::Foo#hello has duplicated definitions in repository/foo/0/foo.rbs:2:2...2:25(RBS::DuplicatedMethodDefinitionError)'
+    message: 'UnexpectedError: <test directory>/repository/foo/0/foo.rbs:2:2...2:23:
+      ::Foo#hello has duplicated definitions in repository/foo/0/foo.rbs:2:2...2:23(RBS::DuplicatedMethodDefinitionError)'
     code: Ruby::UnexpectedError
