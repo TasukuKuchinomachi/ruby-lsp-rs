@@ -40,12 +40,16 @@ The type checker is a Rust port of Steep, split into crates that mirror Steep an
 | `crates/steep` | Steep: `Project::DSL`, the parser gem AST, `TypeConstruction`, `Typing`, diagnostics, `Services::*` |
 
 `RbsGem` reads the version of the rbs gem from its `lib/rbs/version.rb`, and `Environment` carries it as an `RbsVersion`
-(4.1 or 4.2). Where rbs 4.1.x and 4.2.x build differently, `crates/rbs-definition` follows the version: rbs 4.2.x aligns
+(4.1 to 4.3). Where the versions build differently, `crates/rbs-definition` follows the version: rbs 4.2 aligns
 the type parameters of a class or module declaration with those of the entry (`ClassEntry#align_params`) for the
-superclass and the self types too, and renames the bounds of renamed type parameters (`AST::TypeParam.rename`).
+superclass and the self types too, and renames the bounds of renamed type parameters (`AST::TypeParam.rename`), and rbs 4.3
+accepts `singleton(C)` as the self type of a module.
 Each difference is a method of `RbsVersion` that tells what the version does, such as `aligns_super_class_arguments`, so
 the definition builders never compare versions. `SteepVersion` has the same kind of methods for `crates/steep-interface` and
 `crates/steep`.
+
+The signatures are parsed with the `ruby-rbs` crate, whose latest release, 0.3.0, has the parser of rbs 4.0. `parse.rs`
+replaces `singleton(` and `)` of a module self type with spaces before parsing it, and remembers where they were.
 
 The server uses the services of `crates/steep` as Steep's language server uses them, through `src/type_checking/`:
 

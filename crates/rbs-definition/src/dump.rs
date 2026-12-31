@@ -2,8 +2,8 @@ use std::{fmt::Write, path::Path};
 
 use crate::{
     ast::{
-        AttributeKind, ClassOrModule, Declaration, Member, MemberKind, MethodKind, MixinKind, Type,
-        TypeParameter, VariableKind, Visibility,
+        AttributeKind, ClassOrModule, Declaration, Member, MemberKind, MethodKind, MixinKind,
+        ModuleSelf, Type, TypeParameter, VariableKind, Visibility,
     },
     environment::Environment,
 };
@@ -85,7 +85,12 @@ fn dump_declaration(output: &mut String, declaration: &Declaration, depth: usize
                 let self_types: Vec<String> = module
                     .self_types
                     .iter()
-                    .map(|self_type| format!("{}{}", self_type.name, arguments(&self_type.args)))
+                    .map(|self_type| match self_type {
+                        ModuleSelf::Instance { name, args, .. } => {
+                            format!("{name}{}", arguments(args))
+                        }
+                        ModuleSelf::Singleton { name, .. } => format!("singleton({name})"),
+                    })
                     .collect();
                 format!(" : {}", self_types.join(", "))
             };

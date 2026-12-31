@@ -660,9 +660,19 @@ impl<'builder> Validator<'builder> {
             .normalize_module_name_checked(&declaration.new_name)
         {
             NormalizedModuleName::Unknown => {
+                let is_located_at_declaration = declaration.declared_in_ruby
+                    && self
+                        .environment()
+                        .rbs_version
+                        .locates_unknown_inline_alias_at_declaration();
+                let location = if is_located_at_declaration {
+                    &declaration.location
+                } else {
+                    &declaration.old_name_location
+                };
                 return Err(RbsError::NoTypeFound {
                     type_name: declaration.old_name.clone(),
-                    location: declaration.old_name_location.clone(),
+                    location: location.clone(),
                 });
             }
             NormalizedModuleName::Cyclic => {

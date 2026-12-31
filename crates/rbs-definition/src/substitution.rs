@@ -2,11 +2,13 @@ use crate::ast::{
     Block, Callable, Function, MethodType, Parameter, RecordField, Type, TypeParameter,
 };
 use crate::collections::HashMap;
+use crate::rbs_version::RbsVersion;
 
 #[derive(Clone, Debug, Default)]
 pub struct Substitution {
     pub mapping: HashMap<String, Type>,
     pub instance_type: Option<Type>,
+    pub class_type: Option<Type>,
 }
 
 impl Substitution {
@@ -23,18 +25,19 @@ impl Substitution {
                 .zip(types.iter().cloned())
                 .collect(),
             instance_type: None,
+            class_type: None,
         }
     }
 
     pub fn is_empty(&self) -> bool {
-        self.mapping.is_empty() && self.instance_type.is_none()
+        self.mapping.is_empty() && self.instance_type.is_none() && self.class_type.is_none()
     }
 
     pub fn add(&mut self, from: &str, to: Type) {
         self.mapping.insert(from.to_string(), to);
     }
 
-    pub fn compose(&self, other: &Substitution) -> Substitution {
+    pub fn compose(&self, other: &Substitution, rbs_version: RbsVersion) -> Substitution {
         if other.is_empty() {
             return self.clone();
         }
@@ -43,16 +46,32 @@ impl Substitution {
         }
         let mut mapping = self.mapping.clone();
         for (variable, type_) in &other.mapping {
-            let type_ = if self.mapping.contains_key(variable) {
+            let type_ = if rbs_version.substitutes_types_of_composed_substitution() {
+                type_.substitute(self)
+            } else if self.mapping.contains_key(variable) {
                 self.apply(type_).unwrap_or_else(|| type_.clone())
             } else {
                 type_.clone()
             };
             mapping.insert(variable.clone(), type_);
         }
+        if !rbs_version.substitutes_types_of_composed_substitution() {
+            return Substitution {
+                mapping,
+                instance_type: None,
+                class_type: None,
+            };
+        }
+        let compose_type = |own: &Option<Type>, other: &Option<Type>| {
+            other
+                .as_ref()
+                .map(|type_| type_.substitute(self))
+                .or_else(|| own.clone())
+        };
         Substitution {
             mapping,
-            instance_type: None,
+            instance_type: compose_type(&self.instance_type, &other.instance_type),
+            class_type: compose_type(&self.class_type, &other.class_type),
         }
     }
 
@@ -68,6 +87,7 @@ impl Substitution {
         match type_ {
             Type::Variable(name) => self.mapping.get(name).cloned(),
             Type::Instance => self.instance_type.clone(),
+            Type::Class => self.class_type.clone(),
             _ => None,
         }
     }

@@ -383,23 +383,22 @@ impl AncestorBuilder {
                             source: AncestorSource::Nothing,
                         });
                     }
-                    for ModuleSelf {
-                        name,
-                        args,
-                        location,
-                        ..
-                    } in module_self_types
-                    {
+                    for module_self in module_self_types {
+                        let name = module_self.name().clone();
+                        let location = module_self.location().cloned();
                         let normalized = self
                             .environment()
                             .normalize_type_name(&name)
                             .unwrap_or_else(|| name.clone());
                         let found = match normalized.kind() {
                             TypeNameKind::Class => self.environment.is_module_name(&normalized),
-                            TypeNameKind::Interface => self
-                                .environment()
-                                .interface_declarations
-                                .contains_key(&normalized),
+                            TypeNameKind::Interface => {
+                                matches!(module_self, ModuleSelf::Instance { .. })
+                                    && self
+                                        .environment()
+                                        .interface_declarations
+                                        .contains_key(&normalized)
+                            }
                             TypeNameKind::Alias => false,
                         };
                         if !found {
@@ -408,6 +407,16 @@ impl AncestorBuilder {
                                 location,
                             });
                         }
+                        let ModuleSelf::Instance { args, .. } = module_self else {
+                            let entry =
+                                self.environment.module_class_entry(&name).ok_or_else(|| {
+                                    RbsError::RuntimeError(format!("Unknown module name: {name}"))
+                                })?;
+                            self_types.push(Ancestor::Singleton {
+                                name: entry.name.clone(),
+                            });
+                            continue;
+                        };
                         check_type_application_in(
                             &self.environment,
                             &name,
@@ -798,8 +807,14 @@ impl AncestorBuilder {
             )?;
         }
         for self_type in one_ancestors.self_types.iter().flatten() {
-            if self_type.name().is_class() {
-                self.instance_ancestors_building(self_type.name(), building)?;
+            match self_type {
+                Ancestor::Singleton { name } => {
+                    self.singleton_ancestors_building(name, building)?;
+                }
+                Ancestor::Instance { name, .. } if name.is_class() => {
+                    self.instance_ancestors_building(name, building)?;
+                }
+                Ancestor::Instance { .. } => {}
             }
         }
         for module in one_ancestors.included_modules.iter().flatten() {
@@ -872,10 +887,18 @@ impl AncestorBuilder {
                 let super_ancestors = self.instance_ancestors_building(name, building)?;
                 self.apply(&super_ancestors, args, None)?
             }
-            Some(Ancestor::Singleton { name }) => self
-                .singleton_ancestors_building(name, &mut Vec::new())?
-                .ancestors
-                .clone(),
+            Some(Ancestor::Singleton { name }) => {
+                let checks_recursion = self
+                    .environment
+                    .rbs_version
+                    .checks_recursion_through_singleton_super_classes();
+                let super_ancestors = if checks_recursion {
+                    self.singleton_ancestors_building(name, building)?
+                } else {
+                    self.singleton_ancestors_building(name, &mut Vec::new())?
+                };
+                super_ancestors.ancestors.clone()
+            }
             None => Vec::new(),
         };
         for module in one_ancestors.extended_modules.iter().flatten() {

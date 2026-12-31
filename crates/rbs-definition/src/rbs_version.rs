@@ -3,12 +3,17 @@ use std::{fmt, fs, path::Path};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum RbsVersion {
     Version4_1,
-    #[default]
     Version4_2,
+    #[default]
+    Version4_3,
 }
 
 impl RbsVersion {
-    pub const ALL: [RbsVersion; 2] = [RbsVersion::Version4_1, RbsVersion::Version4_2];
+    pub const ALL: [RbsVersion; 3] = [
+        RbsVersion::Version4_1,
+        RbsVersion::Version4_2,
+        RbsVersion::Version4_3,
+    ];
 
     pub fn of_release(release: &str) -> Option<RbsVersion> {
         let segments = release_segments(release)?;
@@ -21,6 +26,7 @@ impl RbsVersion {
         match self {
             RbsVersion::Version4_1 => [4, 1],
             RbsVersion::Version4_2 => [4, 2],
+            RbsVersion::Version4_3 => [4, 3],
         }
     }
 
@@ -28,6 +34,7 @@ impl RbsVersion {
         match self {
             RbsVersion::Version4_1 => "4.1",
             RbsVersion::Version4_2 => "4.2",
+            RbsVersion::Version4_3 => "4.3",
         }
     }
 
@@ -49,6 +56,42 @@ impl RbsVersion {
 
     pub fn renames_bounds_from_old_type_parameter_names(self) -> bool {
         self >= RbsVersion::Version4_2
+    }
+
+    pub fn accepts_singleton_module_self_types(self) -> bool {
+        self >= RbsVersion::Version4_3
+    }
+
+    pub fn substitutes_types_of_composed_substitution(self) -> bool {
+        self >= RbsVersion::Version4_3
+    }
+
+    pub fn substitutes_instance_and_class_of_self_types(self) -> bool {
+        self >= RbsVersion::Version4_3
+    }
+
+    pub fn reports_unknown_type_names_as_written(self) -> bool {
+        self >= RbsVersion::Version4_3
+    }
+
+    pub fn resolves_absolute_names_without_context(self) -> bool {
+        self >= RbsVersion::Version4_3
+    }
+
+    pub fn ignores_wildcard_use_of_empty_namespace(self) -> bool {
+        self >= RbsVersion::Version4_3
+    }
+
+    pub fn locates_unknown_inline_alias_at_declaration(self) -> bool {
+        self >= RbsVersion::Version4_3
+    }
+
+    pub fn checks_recursion_through_singleton_super_classes(self) -> bool {
+        self >= RbsVersion::Version4_3
+    }
+
+    pub fn skips_variance_without_type_parameters(self) -> bool {
+        self >= RbsVersion::Version4_3
     }
 
     pub fn supported_names() -> String {
@@ -110,8 +153,12 @@ mod tests {
             RbsVersion::of_release("4.2.0"),
             Some(RbsVersion::Version4_2)
         );
+        assert_eq!(
+            RbsVersion::of_release("4.3.0"),
+            Some(RbsVersion::Version4_3)
+        );
         assert_eq!(RbsVersion::of_release("4.0.3"), None);
-        assert_eq!(RbsVersion::of_release("4.3.0"), None);
+        assert_eq!(RbsVersion::of_release("4.4.0"), None);
         assert_eq!(RbsVersion::of_release("4.2.0.pre.1"), None);
         assert_eq!(RbsVersion::of_release("4.2"), None);
     }

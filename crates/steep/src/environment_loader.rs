@@ -332,7 +332,7 @@ mod tests {
     fn newest_supported_rbs_directory_looks_at_every_gem_directory() {
         let root = temporary_root("newest-rbs");
         let gem_home = gems_directory_with(&root, "gem_home", &["4.1.3"]);
-        let gem_path = gems_directory_with(&root, "gem_path", &["4.2.0", "4.3.0"]);
+        let gem_path = gems_directory_with(&root, "gem_path", &["4.2.0", "4.5.0"]);
         assert_eq!(
             newest_supported_rbs_directory(&[gem_home, gem_path.clone()]),
             Some(gem_path.join("gems/rbs-4.2.0"))

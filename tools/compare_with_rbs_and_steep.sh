@@ -8,9 +8,9 @@ steep_version=2.1.0
 for argument in "$@"; do
   case $argument in
     --steep-version=2.0.0|--steep-version=2.1.0) steep_version=${argument#*=} ;;
-    --rbs-version=4.[12].[0-9]|--rbs-version=4.[12].[0-9][0-9]) rbs_version=${argument#*=} ;;
+    --rbs-version=4.[123].[0-9]|--rbs-version=4.[123].[0-9][0-9]) rbs_version=${argument#*=} ;;
     *)
-      echo "Usage: tools/compare_with_rbs_and_steep.sh [--steep-version=2.0.0|2.1.0] [--rbs-version=4.1.x|4.2.x]" >&2
+      echo "Usage: tools/compare_with_rbs_and_steep.sh [--steep-version=2.0.0|2.1.0] [--rbs-version=4.1.x|4.2.x|4.3.x]" >&2
       exit 2
       ;;
   esac
@@ -88,6 +88,10 @@ report() {
 
 kinds="rbs_environment rbs_ancestors rbs_definitions steep_shapes"
 fixtures="environment ancestors definitions shapes"
+case $rbs_version in
+  4.[12].*) ;;
+  *) fixtures="$fixtures singleton_self_types" ;;
+esac
 
 for kind in $kinds; do
   compare "$kind (core)" "$kind"

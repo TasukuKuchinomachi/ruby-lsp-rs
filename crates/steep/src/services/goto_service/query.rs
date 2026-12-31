@@ -207,7 +207,7 @@ impl QueryFinder<'_> {
                         name: super_class.name.clone(),
                     }),
                     Component::ModuleSelf(self_type) => queries.push(Query::TypeName {
-                        name: self_type.name.clone(),
+                        name: self_type.name().clone(),
                     }),
                     _ => {}
                 }

@@ -887,7 +887,7 @@ impl<'pr> Visit<'pr> for Parser<'_> {
                         location,
                     }) => module.members.push((
                         self.lines.line(location.start),
-                        PendingMember::ModuleSelf(ModuleSelf {
+                        PendingMember::ModuleSelf(ModuleSelf::Instance {
                             name,
                             args: arguments,
                             location: self.range_location(location),
