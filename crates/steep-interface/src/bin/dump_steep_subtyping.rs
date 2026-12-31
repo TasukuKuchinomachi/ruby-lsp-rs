@@ -109,8 +109,11 @@ fn dump_relation(
     Ok(())
 }
 
-fn dump_all(environment: &Arc<Environment>) -> Result<String, RbsError> {
-    let builder = Builder::new(environment.clone(), SteepVersion::default());
+fn dump_all(
+    environment: &Arc<Environment>,
+    steep_version: SteepVersion,
+) -> Result<String, RbsError> {
+    let builder = Builder::new(environment.clone(), steep_version);
     let checker = Check::new(&builder);
     let mut output = String::new();
 
@@ -178,17 +181,33 @@ fn dump_all(environment: &Arc<Environment>) -> Result<String, RbsError> {
 }
 
 fn main() -> ExitCode {
-    let arguments: Vec<String> = env::args().skip(1).collect();
+    let mut arguments: Vec<String> = env::args().skip(1).collect();
+    let mut steep_version = SteepVersion::default();
+    if let Some(index) = arguments
+        .iter()
+        .position(|argument| argument.starts_with("--steep-version="))
+    {
+        let argument = arguments.remove(index);
+        let name = &argument["--steep-version=".len()..];
+        let Some(version) = SteepVersion::parse(name) else {
+            eprintln!(
+                "unsupported Steep version {name}: choose one of {}",
+                SteepVersion::supported_names()
+            );
+            return ExitCode::FAILURE;
+        };
+        steep_version = version;
+    }
     let Some(directory) = arguments.first() else {
         eprintln!(
-            "usage: dump_steep_subtyping <directory of the rbs gem> [signature directory...]"
+            "usage: dump_steep_subtyping [--steep-version=VERSION] <directory of the rbs gem> [signature directory...]"
         );
         return ExitCode::FAILURE;
     };
     let directories: Vec<PathBuf> = arguments.iter().skip(1).map(PathBuf::from).collect();
-    match load(&PathBuf::from(directory), &directories)
-        .and_then(|environment| dump_all(&Arc::new(environment)).map_err(|error| error.to_string()))
-    {
+    match load(&PathBuf::from(directory), &directories).and_then(|environment| {
+        dump_all(&Arc::new(environment), steep_version).map_err(|error| error.to_string())
+    }) {
         Ok(output) => {
             print!("{output}");
             ExitCode::SUCCESS

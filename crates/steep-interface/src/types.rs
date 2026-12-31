@@ -396,6 +396,23 @@ impl Type {
             .any(|name| is_fresh_variable_name(name))
     }
 
+    pub fn depends_on_context(&self) -> bool {
+        match self {
+            Type::Var(_) | Type::SelfType | Type::Instance | Type::Class => true,
+            Type::Proc {
+                block, self_type, ..
+            } => {
+                let block_self_type = block.as_ref().and_then(|block| block.self_type.as_ref());
+                self.each_child()
+                    .into_iter()
+                    .chain(self_type.as_deref())
+                    .chain(block_self_type)
+                    .any(Type::depends_on_context)
+            }
+            _ => self.each_child().into_iter().any(Type::depends_on_context),
+        }
+    }
+
     pub fn free_variables(&self) -> Vec<String> {
         let mut variables = Vec::new();
         self.collect_free_variables(&mut variables);

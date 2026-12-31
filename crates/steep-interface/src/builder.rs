@@ -433,6 +433,7 @@ pub struct Builder {
     object_shape_cache: RefCell<HashMap<TypeName, Rc<RawShape>>>,
     union_shape_cache: RefCell<HashMap<Type, Shape>>,
     singleton_shape_cache: RefCell<HashMap<TypeName, Rc<RawShape>>>,
+    closed_shape_cache: RefCell<HashMap<Type, Option<Shape>>>,
     subtyping: Rc<CheckState>,
 }
 
@@ -622,6 +623,7 @@ impl Builder {
             object_shape_cache: RefCell::default(),
             union_shape_cache: RefCell::default(),
             singleton_shape_cache: RefCell::default(),
+            closed_shape_cache: RefCell::default(),
             subtyping: Rc::default(),
         }
     }
@@ -639,6 +641,10 @@ impl Builder {
         self.union_shape_cache
             .borrow_mut()
             .retain(|type_, _| !type_.mentions_fresh_variable());
+        // Why not keep the shapes for the next file: an equal union written in another order
+        // takes the type of the cached shape in the messages of diagnostics, and then they
+        // would depend on the files that the thread has checked before.
+        self.closed_shape_cache.borrow_mut().clear();
         self.subtyping.forget_fresh_variables();
     }
 
@@ -1310,7 +1316,48 @@ impl Builder {
         Ok(Shape::new(record.clone(), Rc::new(raw)))
     }
 
+    fn has_closed_shape(&self, type_: &Type) -> bool {
+        self.steep_version.shares_shapes_between_contexts()
+            && !type_.depends_on_context()
+            && self.has_shape_independent_of_config(type_)
+    }
+
+    fn has_shape_independent_of_config(&self, type_: &Type) -> bool {
+        match type_ {
+            Type::NameInstance { .. }
+            | Type::Singleton(_)
+            | Type::Literal(_)
+            | Type::Nil
+            | Type::Boolean
+            | Type::Logic(_)
+            | Type::Proc { .. }
+            | Type::Tuple(_)
+            | Type::Record(_) => true,
+            Type::Union(types) | Type::Intersection(types) => types
+                .iter()
+                .all(|type_| self.has_shape_independent_of_config(type_)),
+            Type::Alias { name, args } => {
+                self.factory.expand_alias(name, args).is_ok_and(|expanded| {
+                    !expanded.depends_on_context()
+                        && self.has_shape_independent_of_config(&expanded)
+                })
+            }
+            _ => false,
+        }
+    }
+
     pub fn shape(&self, type_: &Type, config: &Config) -> Result<Option<Shape>, RbsError> {
+        if self.has_closed_shape(type_) {
+            let cached = self.closed_shape_cache.borrow().get(type_).cloned();
+            if let Some(shape) = cached {
+                return Ok(shape);
+            }
+            let shape = self.raw_shape(type_, config)?;
+            self.closed_shape_cache
+                .borrow_mut()
+                .insert(type_.clone(), shape.clone());
+            return Ok(shape);
+        }
         let Some(shape) = self.raw_shape(type_, config)? else {
             return Ok(None);
         };
