@@ -30,6 +30,11 @@ rbs は上の「必要なもの」の順で決めた gem に合わせます。rb
 - rbs 4.2 から、型引数の名前を変えてクラスやモジュールを開き直したときに、superclass の型引数、module の self type、型引数の上限も新しい名前に合わせます
 - rbs 4.3 から、module の self type に `singleton(C)` を書けます。self type から受け継いだメソッドの `instance` と `class` は、self type のクラスに置き換えます
 
+rbs 4.3 からの構文のうち、次の 2 つは実物と違います。
+
+- `ruby-rbs` 0.3.0 が rbs 4.0 の parser なので、書きかけの `singleton(…)` などの構文エラーは、位置やメッセージがずれます。`"\xAB"` のような大文字の 16 進のエスケープは読めません
+- Steep 2.0 と 2.1 は、self type に `singleton(C)` を書いた module の検査中に内部エラーを起こします。`ruby-type-check` は、Steep 2.2 と同じ方法で検査を続けます
+
 Steep 2.1.0 は rbs 4.2 以上を必要とするので、Steep 2.1.0 と rbs 4.1.x の組み合わせはエラーにします。CI で Steep・rbs の実物の gem と比べて確かめているのは、Steep 2.1.0 と rbs 4.2.0、Steep 2.0.0 と rbs 4.2.0、Steep 2.0.0 と rbs 4.1.3 の組み合わせです。
 
 `Steepfile` は Ruby を実行せずに読みます。決まった書き方（`target`、`check`、`signature`、`ignore`、`library`、`repo_path`、`collection_config`、`configure_code_diagnostics`、`group` など）以外の `Steepfile` は読めず、読み込みのエラーとしてログに出します。
