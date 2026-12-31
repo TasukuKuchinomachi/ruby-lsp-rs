@@ -101,6 +101,10 @@ impl SteepVersion {
         self >= SteepVersion::Version2_2_0
     }
 
+    pub fn jumps_from_for_loops_with_break(self) -> bool {
+        self >= SteepVersion::Version2_2_0
+    }
+
     pub fn includes_jump_values_in_types(self) -> bool {
         self >= SteepVersion::Version2_2_0
     }

@@ -2038,7 +2038,7 @@ impl<'checker> TypeConstruction<'checker> {
         let variable_name = assignment
             .as_ref()
             .and_then(|assignment| assignment.child_symbol(0).map(str::to_string));
-        let body_break_context = if self.includes_jump_values_in_types() {
+        let body_break_context = if self.steep_version().jumps_from_for_loops_with_break() {
             Some(Self::loop_break_context(hint))
         } else {
             self.context.break_context.clone()
@@ -2076,7 +2076,12 @@ impl<'checker> TypeConstruction<'checker> {
                 constr.add_typing(node, loop_type)
             }
             None => {
-                let constr = self
+                let children_constr = if self.steep_version().jumps_from_for_loops_with_break() {
+                    &constr
+                } else {
+                    self
+                };
+                let constr = children_constr
                     .with_break_context(body_break_context)
                     .synthesize_children(node, &[Some(&collection)])
                     .with_break_context(self.context.break_context.clone());
