@@ -6,10 +6,10 @@ use rbs_definition::{
 };
 use steep_interface::{
     builder::{Entry, Overload},
-    method_type::MethodType,
+    method_type::{MethodType, TypeParam},
     substitution::Substitution,
     subtyping::{
-        constraints::{Constraints, SharedConstraints},
+        constraints::{Constraints, SharedConstraints, UnsatisfiableConstraint},
         variable_variance::VariableVariance,
     },
     types::Type,
@@ -102,18 +102,40 @@ fn deprecated_message(annotations: &[String]) -> Option<Option<String>> {
     None
 }
 
-fn eliminate_variables(method_type: &MethodType, variables: &[String]) -> MethodType {
-    if variables.is_empty() {
-        return method_type.clone();
-    }
-    let substitution = Substitution::build(
+fn untyped_substitution(variables: &[String]) -> Substitution {
+    Substitution::build(
         variables,
         &vec![Type::Any; variables.len()],
         None,
         None,
         None,
-    );
-    method_type.substitute(&substitution)
+    )
+}
+
+fn eliminate_variables(method_type: &MethodType, variables: &[String]) -> MethodType {
+    if variables.is_empty() {
+        return method_type.clone();
+    }
+    method_type.substitute(&untyped_substitution(variables))
+}
+
+fn eliminate_type_variables(type_: &Type, variables: &[String]) -> Type {
+    if variables.is_empty() {
+        return type_.clone();
+    }
+    type_.substitute(&untyped_substitution(variables))
+}
+
+fn is_parameter_variable(method_type: &MethodType, variable: &String) -> bool {
+    let block = method_type.block.as_ref();
+    method_type
+        .type_
+        .params
+        .iter()
+        .chain(block.and_then(|block| block.type_.params.as_ref()))
+        .flat_map(|params| params.each_type())
+        .chain(block.and_then(|block| block.self_type.as_ref()))
+        .any(|type_| type_.free_variables().contains(variable))
 }
 
 impl<'checker> TypeConstruction<'checker> {
@@ -634,6 +656,73 @@ impl<'checker> TypeConstruction<'checker> {
         }
     }
 
+    fn solve(
+        &self,
+        constraints: &SharedConstraints,
+        variables: &[String],
+        variance: &VariableVariance,
+    ) -> Result<Substitution, Box<UnsatisfiableConstraint>> {
+        let check = self.builder().subtyping();
+        super::or_raise(constraints.borrow().solution(
+            &check,
+            variance,
+            variables,
+            Some(self.self_type().clone()),
+            Some(self.module_context().instance_type.clone()),
+            Some(self.module_context().module_type.clone()),
+        ))
+        .map(|solution| {
+            let (names, types): (Vec<String>, Vec<Type>) = solution.into_iter().unzip();
+            Substitution::build(&names, &types, None, None, None)
+        })
+        .map_err(Box::new)
+    }
+
+    fn solve_from_hint(
+        &self,
+        method_type: &MethodType,
+        hint: &Type,
+        type_params: &[TypeParam],
+        variables: &[String],
+        variance: &VariableVariance,
+    ) -> Option<Substitution> {
+        let names: Vec<String> = type_params.iter().map(|param| param.name.clone()).collect();
+        let constraints = Constraints::new(&names).shared();
+        for param in type_params {
+            if let Some(bound) = &param.upper_bound {
+                super::or_raise(
+                    constraints
+                        .borrow_mut()
+                        .add(&param.name, None, Some(bound), true),
+                );
+            }
+        }
+        self.check_relation_with(&method_type.type_.return_type, hint, constraints.clone())
+            .is_success()
+            .then(|| self.solve(&constraints, variables, variance).ok())
+            .flatten()
+    }
+
+    fn solve_after_block_body(
+        &self,
+        method_type: &MethodType,
+        hint: Option<&Type>,
+        constraints: &SharedConstraints,
+        variables: &[String],
+        variance: &VariableVariance,
+    ) -> Result<Substitution, Box<UnsatisfiableConstraint>> {
+        // Why not solve once with the hint: checking the hint adds it to the constraints,
+        // and a hint without a solution has to be ignored.
+        let solution = self.solve(constraints, variables, variance)?;
+        let solution_with_hint = hint
+            .filter(|hint| {
+                self.check_relation_with(&method_type.type_.return_type, hint, constraints.clone())
+                    .is_success()
+            })
+            .and_then(|_| self.solve(constraints, variables, variance).ok());
+        Ok(solution_with_hint.unwrap_or(solution))
+    }
+
     fn apply_solution(
         &self,
         errors: &mut Vec<Diagnostic>,
@@ -643,22 +732,19 @@ impl<'checker> TypeConstruction<'checker> {
         variables: &[String],
         variance: &VariableVariance,
     ) -> (MethodType, bool, Substitution) {
-        let check = self.builder().subtyping();
-        let solution = super::or_raise(constraints.borrow().solution(
-            &check,
-            variance,
-            variables,
-            Some(self.self_type().clone()),
-            Some(self.module_context().instance_type.clone()),
-            Some(self.module_context().module_type.clone()),
-        ));
+        let solution = self.solve(constraints, variables, variance);
+        self.apply_solution_result(errors, node, method_type, solution)
+    }
+
+    fn apply_solution_result(
+        &self,
+        errors: &mut Vec<Diagnostic>,
+        node: &Rc<Node>,
+        method_type: &MethodType,
+        solution: Result<Substitution, Box<UnsatisfiableConstraint>>,
+    ) -> (MethodType, bool, Substitution) {
         match solution {
-            Ok(solution) => {
-                let names: Vec<String> = solution.iter().map(|(name, _)| name.clone()).collect();
-                let types: Vec<Type> = solution.iter().map(|(_, type_)| type_.clone()).collect();
-                let substitution = Substitution::build(&names, &types, None, None, None);
-                (method_type.substitute(&substitution), true, substitution)
-            }
+            Ok(substitution) => (method_type.substitute(&substitution), true, substitution),
             Err(error) => {
                 errors.push(diagnostics::unsatisfiable_constraint(
                     node,
@@ -748,9 +834,28 @@ impl<'checker> TypeConstruction<'checker> {
                 let block_params_ = BlockParams::from_node(block_params, &block_annotations);
                 if method_type.block.is_some() {
                     let free_variables = method_type.type_.return_type.free_variables();
-                    if let Some(hint) = hint
-                        && !free_variables.is_empty()
-                        && free_variables_subset(hint, self.self_type())
+                    let usable_hint = hint.filter(|hint| {
+                        !free_variables.is_empty() && free_variables_subset(hint, self.self_type())
+                    });
+                    let solves_hint_after_body = self
+                        .steep_version()
+                        .solves_hints_after_block_bodies()
+                        && !free_variables
+                            .iter()
+                            .any(|variable| is_parameter_variable(&method_type, variable));
+                    let hint_substitution = usable_hint
+                        .filter(|_| solves_hint_after_body)
+                        .and_then(|hint| {
+                            self.solve_from_hint(
+                                &method_type,
+                                hint,
+                                &type_params,
+                                &free_variables,
+                                &variance,
+                            )
+                        });
+                    if let Some(hint) = usable_hint
+                        && !solves_hint_after_body
                         && self
                             .check_relation_with(
                                 &method_type.type_.return_type,
@@ -789,7 +894,10 @@ impl<'checker> TypeConstruction<'checker> {
                         Some(&method_block.type_.return_type),
                         None,
                         &block_annotations,
-                        Some(&method_type.type_.return_type),
+                        Some(match hint {
+                            Some(hint) if self.includes_jump_values_in_types() => hint,
+                            _ => &method_type.type_.return_type,
+                        }),
                         method_block.self_type.as_ref(),
                     );
                     let mut block_constr =
@@ -901,6 +1009,10 @@ impl<'checker> TypeConstruction<'checker> {
                         .expect("the method type accepts a block");
 
                     if solved {
+                        let substitution = match &hint_substitution {
+                            Some(hint_substitution) => substitution.merge(hint_substitution, false),
+                            None => substitution,
+                        };
                         let mut context = block_constr.context.clone();
                         context.self_type = context.self_type.substitute(&substitution);
                         context.type_env = context
@@ -917,10 +1029,19 @@ impl<'checker> TypeConstruction<'checker> {
                             .map(|break_context| break_context.substitute(&substitution));
                         let block_constr = block_constr.with_context(context);
 
+                        let block_type_hint = match &hint_substitution {
+                            Some(hint_substitution) => method_block
+                                .type_
+                                .return_type
+                                .substitute(hint_substitution),
+                            None => method_block.type_.return_type.clone(),
+                        };
                         let mut block_body_type = block_constr.synthesize_block(
                             node,
-                            Some(&method_block.type_.return_type),
+                            Some(&block_type_hint),
                             block_body.as_ref(),
+                            Some(&method_block.type_.return_type),
+                            constraints.clone(),
                         );
                         if let Some(block_self_type) = &method_block.self_type {
                             block_body_type = block_body_type.substitute(&Substitution::build(
@@ -937,26 +1058,27 @@ impl<'checker> TypeConstruction<'checker> {
                             &method_block.type_.return_type,
                             constraints.clone(),
                         );
+                        let mut solution = None;
                         if result.is_success() {
-                            let (solved_type, solved, _) = self.apply_solution(
-                                &mut errors,
-                                node,
+                            let solution_after_body = self.solve_after_block_body(
                                 &method_type,
+                                hint.filter(|_| hint_substitution.is_some()),
                                 &constraints,
                                 &type_param_names,
                                 &variance,
+                            );
+                            let (solved_type, solved, substitution) = self.apply_solution_result(
+                                &mut errors,
+                                node,
+                                &method_type,
+                                solution_after_body,
                             );
                             method_type = if solved {
                                 solved_type
                             } else {
                                 eliminate_variables(&solved_type, &type_param_names)
                             };
-                            let mut node_return_type = method_type.type_.return_type.clone();
-                            if let Some(break_type) = &block_annotations.break_type {
-                                node_return_type =
-                                    self.union_type(vec![break_type.clone(), node_return_type]);
-                            }
-                            return_type = Some(node_return_type);
+                            solution = Some(substitution);
                         } else {
                             errors.push(diagnostics::block_body_type_mismatch(
                                 node,
@@ -965,8 +1087,34 @@ impl<'checker> TypeConstruction<'checker> {
                                 &result,
                             ));
                             method_type = eliminate_variables(&method_type, &type_param_names);
-                            return_type = Some(method_type.type_.return_type.clone());
                         }
+                        let node_return_type = method_type.type_.return_type.clone();
+                        return_type = Some(if self.includes_jump_values_in_types() {
+                            let break_types = match &block_annotations.break_type {
+                                Some(break_type) => vec![break_type.clone()],
+                                None => block_constr
+                                    .jump_values(block_body.as_ref(), "break")
+                                    .into_iter()
+                                    .map(|(_, type_)| match &solution {
+                                        Some(solution) => type_.substitute(solution),
+                                        None => type_,
+                                    })
+                                    .map(|type_| {
+                                        eliminate_type_variables(&type_, &type_param_names)
+                                    })
+                                    .collect(),
+                            };
+                            self.union_type(
+                                [node_return_type].into_iter().chain(break_types).collect(),
+                            )
+                        } else {
+                            match &block_annotations.break_type {
+                                Some(break_type) if solution.is_some() => {
+                                    self.union_type(vec![break_type.clone(), node_return_type])
+                                }
+                                _ => node_return_type,
+                            }
+                        });
 
                         block_constr.typing.save();
                     } else {

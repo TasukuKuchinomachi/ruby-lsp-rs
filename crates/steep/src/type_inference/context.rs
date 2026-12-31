@@ -61,7 +61,8 @@ impl BlockContext {
 
 #[derive(Clone)]
 pub struct BreakContext {
-    pub break_type: Type,
+    pub break_type: Option<Type>,
+    pub break_hint: Option<Type>,
     pub next_type: Option<Type>,
     pub unchecked_break: bool,
     pub unchecked_next: bool,
@@ -69,12 +70,12 @@ pub struct BreakContext {
 
 impl BreakContext {
     pub fn substitute(&self, substitution: &Substitution) -> BreakContext {
+        let substitute =
+            |type_: &Option<Type>| type_.as_ref().map(|type_| type_.substitute(substitution));
         BreakContext {
-            break_type: self.break_type.substitute(substitution),
-            next_type: self
-                .next_type
-                .as_ref()
-                .map(|type_| type_.substitute(substitution)),
+            break_type: substitute(&self.break_type),
+            break_hint: substitute(&self.break_hint),
+            next_type: substitute(&self.next_type),
             unchecked_break: self.unchecked_break,
             unchecked_next: self.unchecked_next,
         }

@@ -308,6 +308,23 @@ pub fn is_special_lvar_name(name: &str) -> bool {
     SPECIAL_LVAR_NAMES.contains(&name)
 }
 
+fn collect_jump_nodes(node: &Rc<Node>, jump_nodes: &mut Vec<Rc<Node>>) {
+    let children_in_same_context: Vec<&Rc<Node>> = match node.type_ {
+        "block" | "numblock" | "itblock" | "while" | "until" | "while_post" | "until_post" => {
+            node.child_node(0).into_iter().collect()
+        }
+        "for" => node.child_node(1).into_iter().collect(),
+        "def" | "defs" | "class" | "module" | "sclass" => Vec::new(),
+        _ => node.child_nodes().collect(),
+    };
+    if matches!(node.type_, "break" | "next") {
+        jump_nodes.push(node.clone());
+    }
+    for child in children_in_same_context {
+        collect_jump_nodes(child, jump_nodes);
+    }
+}
+
 impl<'checker> TypeConstruction<'checker> {
     pub fn module_context(&self) -> &ModuleContext {
         &self.context.module_context
@@ -908,7 +925,7 @@ impl<'checker> TypeConstruction<'checker> {
             "rescue" => self.synthesize_rescue(node, hint),
             "resbody" => self.synthesize_resbody(node, hint),
             "ensure" => self.synthesize_ensure(node),
-            "for" => self.synthesize_for(node),
+            "for" => self.synthesize_for(node, hint),
             "alias" => self.add_typing(node, Type::Nil),
             "defined?" => {
                 self.observe(
@@ -1220,20 +1237,19 @@ impl<'checker> TypeConstruction<'checker> {
         let value = node.child_node(0).cloned();
         match &self.context.break_context {
             Some(break_context) => {
-                let break_type = break_context.break_type.clone();
-                match &value {
-                    Some(value) => {
-                        if break_context.unchecked_break {
-                            self.observe(
-                                StrictCheck::UncheckedJumpValue,
-                                node,
-                                "Steep checks the value of this `break` against nothing, because the block or lambda has no type for it",
-                            );
-                        }
+                if value.is_some() && break_context.unchecked_break {
+                    self.observe(
+                        StrictCheck::UncheckedJumpValue,
+                        node,
+                        "Steep checks the value of this `break` against nothing, because the block or lambda has no type for it",
+                    );
+                }
+                match (&value, &break_context.break_type) {
+                    (Some(value), Some(break_type)) => {
                         let typing = self.typing.clone();
                         self.check(
                             value,
-                            &break_type,
+                            break_type,
                             Constraints::empty().shared(),
                             &mut |expected, actual, result| {
                                 typing.add_error(diagnostics::break_type_mismatch(
@@ -1242,18 +1258,13 @@ impl<'checker> TypeConstruction<'checker> {
                             },
                         );
                     }
-                    None => {
-                        if !matches!(break_type, Type::Bot) {
-                            let result = self.check_relation(&Type::Nil, &break_type);
-                            if result.is_failure() {
-                                self.add_error(diagnostics::implicit_break_value_mismatch(
-                                    node,
-                                    &break_type,
-                                    &result,
-                                ));
-                            }
-                        }
+                    (None, Some(break_type)) => {
+                        self.check_break_without_value(node, break_type);
                     }
+                    (Some(value), None) => {
+                        self.synthesize(value, break_context.break_hint.as_ref(), false);
+                    }
+                    (None, None) => {}
                 }
             }
             None => {
@@ -1266,6 +1277,22 @@ impl<'checker> TypeConstruction<'checker> {
         self.add_typing(node, Type::Bot)
     }
 
+    fn check_break_without_value(&self, node: &Rc<Node>, break_type: &Type) {
+        let includes_jump_values = self.includes_jump_values_in_types();
+        if matches!(break_type, Type::Bot) && !includes_jump_values {
+            return;
+        }
+        let result = self.check_relation(&Type::Nil, break_type);
+        if result.is_success() {
+            return;
+        }
+        self.add_error(if includes_jump_values {
+            diagnostics::break_type_mismatch(node, break_type, &Type::Nil, &result)
+        } else {
+            diagnostics::implicit_break_value_mismatch(node, break_type, &result)
+        });
+    }
+
     fn synthesize_next(&self, node: &Rc<Node>) -> Pair<'checker> {
         let value = node.child_node(0).cloned();
         match &self.context.break_context {
@@ -1275,15 +1302,19 @@ impl<'checker> TypeConstruction<'checker> {
                         .checker
                         .deep_expand_alias(next_type)
                         .unwrap_or_else(|| next_type.clone());
+                    if value.is_some() && break_context.unchecked_next {
+                        self.observe(
+                            StrictCheck::UncheckedJumpValue,
+                            node,
+                            "Steep checks the value of this `next` against nothing, because the block or lambda has no type for it",
+                        );
+                    }
                     match &value {
+                        Some(value) if self.includes_jump_values_in_types() => {
+                            self.synthesize(value, Some(&next_type), false);
+                        }
+                        None if self.includes_jump_values_in_types() => {}
                         Some(value) => {
-                            if break_context.unchecked_next {
-                                self.observe(
-                                    StrictCheck::UncheckedJumpValue,
-                                    node,
-                                    "Steep checks the value of this `next` against nothing, because the block or lambda has no type for it",
-                                );
-                            }
                             let typing = self.typing.clone();
                             self.check(
                                 value,
@@ -1607,11 +1638,13 @@ impl<'checker> TypeConstruction<'checker> {
     fn synthesize_while(&self, node: &Rc<Node>, hint: Option<&Type>) -> Pair<'checker> {
         let condition = node.child_node(0).cloned();
         let body = node.child_node(1).cloned();
-        let break_context = BreakContext {
-            break_type: hint.cloned().unwrap_or(Type::Nil),
-            next_type: None,
-            unchecked_break: false,
-            unchecked_next: false,
+        let break_context = if self.includes_jump_values_in_types() {
+            Self::loop_break_context(hint)
+        } else {
+            BreakContext {
+                break_type: Some(hint.cloned().unwrap_or(Type::Nil)),
+                ..Self::loop_break_context(None)
+            }
         };
         if node.type_ == "while_post" || node.type_ == "until_post" {
             let condition_constr = match &condition {
@@ -1631,7 +1664,8 @@ impl<'checker> TypeConstruction<'checker> {
                         .clone();
                     let constr =
                         condition_constr.update_type_env(|env| env.join(&[env.clone(), body_env]));
-                    constr.add_typing(node, Type::Nil)
+                    let loop_type = self.loop_type(Type::Nil, Some(body));
+                    constr.add_typing(node, loop_type)
                 }
                 None => condition_constr.add_typing(node, Type::Nil),
             };
@@ -1660,7 +1694,55 @@ impl<'checker> TypeConstruction<'checker> {
             }
             None => constr.update_type_env(|_| exit_env),
         };
-        constr.add_typing(node, Type::Nil)
+        let loop_type = self.loop_type(Type::Nil, body.as_ref());
+        constr.add_typing(node, loop_type)
+    }
+
+    fn loop_break_context(hint: Option<&Type>) -> BreakContext {
+        BreakContext {
+            break_type: None,
+            break_hint: hint.cloned(),
+            next_type: None,
+            unchecked_break: false,
+            unchecked_next: false,
+        }
+    }
+
+    fn loop_type(&self, result_type: Type, body: Option<&Rc<Node>>) -> Type {
+        if !self.includes_jump_values_in_types() {
+            return result_type;
+        }
+        let break_types = self
+            .jump_values(body, "break")
+            .into_iter()
+            .map(|(_, type_)| type_);
+        self.union_type([result_type].into_iter().chain(break_types).collect())
+    }
+
+    pub fn includes_jump_values_in_types(&self) -> bool {
+        self.steep_version().includes_jump_values_in_types()
+    }
+
+    pub fn jump_values(
+        &self,
+        body: Option<&Rc<Node>>,
+        jump: &'static str,
+    ) -> Vec<(Rc<Node>, Type)> {
+        let mut jump_nodes = Vec::new();
+        if let Some(body) = body {
+            collect_jump_nodes(body, &mut jump_nodes);
+        }
+        jump_nodes
+            .into_iter()
+            .filter(|node| node.type_ == jump && self.typing.has_type(node.id))
+            .map(|node| {
+                let type_ = match node.child_node(0) {
+                    Some(value) => self.typing.type_of_or_raise(value),
+                    None => Type::Nil,
+                };
+                (node, type_)
+            })
+            .collect()
     }
 
     fn synthesize_rescue(&self, node: &Rc<Node>, hint: Option<&Type>) -> Pair<'checker> {
@@ -1902,7 +1984,7 @@ impl<'checker> TypeConstruction<'checker> {
         self.add_typing(node, body_type.unwrap_or(Type::Nil))
     }
 
-    fn synthesize_for(&self, node: &Rc<Node>) -> Pair<'checker> {
+    fn synthesize_for(&self, node: &Rc<Node>, hint: Option<&Type>) -> Pair<'checker> {
         let assignment = node.child_node(0).cloned();
         let collection = node.child_node(1).cloned().expect("for has a collection");
         let body = node.child_node(2).cloned();
@@ -1956,6 +2038,11 @@ impl<'checker> TypeConstruction<'checker> {
         let variable_name = assignment
             .as_ref()
             .and_then(|assignment| assignment.child_symbol(0).map(str::to_string));
+        let body_break_context = if self.includes_jump_values_in_types() {
+            Some(Self::loop_break_context(hint))
+        } else {
+            self.context.break_context.clone()
+        };
         match variable_type {
             Some(variable_type) => {
                 let constr = match &body {
@@ -1972,6 +2059,7 @@ impl<'checker> TypeConstruction<'checker> {
                                 variable_type.clone(),
                             )]))
                         });
+                        let body_constr = body_constr.with_break_context(body_break_context);
                         self.typing.update_cursor_context(|cursor_context| {
                             cursor_context.set_body_context(node, &body_constr.context)
                         });
@@ -1984,10 +2072,14 @@ impl<'checker> TypeConstruction<'checker> {
                     }
                     None => self.clone(),
                 };
-                constr.add_typing(node, collection_type)
+                let loop_type = self.loop_type(collection_type, body.as_ref());
+                constr.add_typing(node, loop_type)
             }
             None => {
-                let constr = self.synthesize_children(node, &[Some(&collection)]);
+                let constr = self
+                    .with_break_context(body_break_context)
+                    .synthesize_children(node, &[Some(&collection)])
+                    .with_break_context(self.context.break_context.clone());
                 constr.fallback_to_any(
                     node,
                     Some(diagnostics::no_method(
@@ -1999,6 +2091,16 @@ impl<'checker> TypeConstruction<'checker> {
                 )
             }
         }
+    }
+
+    fn with_break_context(
+        &self,
+        break_context: Option<BreakContext>,
+    ) -> TypeConstruction<'checker> {
+        self.with_context(Context {
+            break_context,
+            ..self.context.clone()
+        })
     }
 
     pub fn to_instance_type(&self, name: &TypeName) -> Type {
