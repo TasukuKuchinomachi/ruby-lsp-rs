@@ -30,7 +30,7 @@ pub trait Goto {
 pub fn goto_of<'service>(service: &'service TypeCheckService) -> Box<dyn Goto + 'service> {
     let query_finder = QueryFinder {
         service,
-        steep_version: service.steep_version(),
+        steep_version: service.steep_version,
     };
     if query_finder.steep_version.looks_up_goto_in_every_file() {
         Box::new(GotoResolver {

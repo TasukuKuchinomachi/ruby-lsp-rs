@@ -1,0 +1,8 @@
+class A
+  def s: (Symbol) -> void
+  def a: (Integer | String) -> void
+end
+class B
+  def s: (Symbol) -> void
+  def b: (String | Integer) -> void
+end

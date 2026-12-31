@@ -268,12 +268,15 @@ impl QueryFinder<'_> {
                             let method_name = method_context.name.clone().unwrap_or_default();
                             for definition in &method.defs {
                                 let singleton = match &definition.member {
+                                    // Why not take the kind of a method in inline RBS: Steep looks only at the
+                                    // members of RBS files here, and takes every other one as an instance method.
                                     DefinitionMember::MethodDefinition(member) => {
-                                        member.kind == MethodKind::Singleton
-                                            || (self
-                                                .steep_version
-                                                .goes_to_singleton_method_from_module_function()
-                                                && member.kind == MethodKind::SingletonInstance)
+                                        !member.declared_in_ruby
+                                            && matches!(
+                                                member.kind,
+                                                MethodKind::Singleton
+                                                    | MethodKind::SingletonInstance
+                                            )
                                     }
                                     DefinitionMember::Attribute(member) => {
                                         member.kind == MemberKind::Singleton
