@@ -81,10 +81,10 @@ pub fn inline_type_name_at(
         && location.start() <= position
         && position <= location.end()
     {
-        return Some((
-            type_name.clone(),
-            SourceRange::new(location.start(), location.end()),
-        ));
+        let name = resolver
+            .resolve(type_name, &region.context)
+            .unwrap_or_else(|| type_name.clone());
+        return Some((name, SourceRange::new(location.start(), location.end())));
     }
     let location = region
         .type_locations
