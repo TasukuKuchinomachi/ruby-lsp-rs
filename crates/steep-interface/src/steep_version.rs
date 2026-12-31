@@ -78,6 +78,18 @@ impl SteepVersion {
         self >= SteepVersion::Version2_2_0
     }
 
+    pub fn validates_signatures_by_declaration(self) -> bool {
+        self >= SteepVersion::Version2_2_0
+    }
+
+    pub fn reports_signature_problem_once_per_location(self) -> bool {
+        self >= SteepVersion::Version2_2_0
+    }
+
+    pub fn reports_type_names_left_unresolved(self) -> bool {
+        self >= SteepVersion::Version2_2_0
+    }
+
     pub fn supported_names() -> String {
         SteepVersion::ALL
             .iter()
