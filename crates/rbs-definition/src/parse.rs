@@ -73,14 +73,23 @@ pub fn parse_signature_buffer(
     buffer: &Arc<Buffer>,
     rbs_version: RbsVersion,
 ) -> Result<Signature, SignatureError> {
-    parse_masked_signature(buffer, MaskedSource::new(&buffer.content), rbs_version)
+    let masked = MaskedSource::new(&buffer.content);
+    let (signature, masked_types) = parse_masked_signature(buffer, masked, rbs_version)?;
+    let self_type_starts = singleton_self_type_starts(&signature.declarations);
+    match masked_types
+        .into_iter()
+        .find(|masked_type| !self_type_starts.contains(&masked_type.start))
+    {
+        Some(masked_type) => Err(SignatureError::Syntax(masked_type.error)),
+        None => Ok(signature),
+    }
 }
 
 fn parse_masked_signature(
     buffer: &Arc<Buffer>,
     masked: MaskedSource<'_>,
     rbs_version: RbsVersion,
-) -> Result<Signature, SignatureError> {
+) -> Result<(Signature, Vec<SingletonSelfType>), SignatureError> {
     let signature = match node::parse(&masked.content) {
         Ok(signature) => signature,
         Err(message) => {
@@ -107,7 +116,7 @@ fn parse_masked_signature(
         position: &|position| position,
         singleton_self_types: &masked.singleton_self_types,
     };
-    Ok(Signature {
+    let signature = Signature {
         directives: signature
             .directives()
             .iter()
@@ -118,7 +127,33 @@ fn parse_masked_signature(
             .iter()
             .map(|node| parser.declaration(node))
             .collect(),
-    })
+    };
+    Ok((signature, masked.singleton_self_types))
+}
+
+fn singleton_self_type_starts(declarations: &[Declaration]) -> Vec<usize> {
+    declarations
+        .iter()
+        .flat_map(|declaration| {
+            let (self_types, members): (&[ModuleSelf], &[Member]) = match declaration {
+                Declaration::Module(module) => (&module.self_types, &module.members),
+                Declaration::Class(class) => (&[], &class.members),
+                _ => (&[], &[]),
+            };
+            let nested = members.iter().filter_map(|member| match member {
+                Member::Declaration(declaration) => Some(declaration),
+                _ => None,
+            });
+            self_types
+                .iter()
+                .filter(|self_type| matches!(self_type, ModuleSelf::Singleton { .. }))
+                .filter_map(|self_type| self_type.location().map(Location::start))
+                .chain(nested.flat_map(|declaration| {
+                    singleton_self_type_starts(std::slice::from_ref(declaration))
+                }))
+                .collect::<Vec<usize>>()
+        })
+        .collect()
 }
 
 #[derive(Clone)]
@@ -126,6 +161,7 @@ pub(crate) struct SingletonSelfType {
     name_start: usize,
     start: usize,
     end: usize,
+    error: ParsingError,
 }
 
 // Why not parse `singleton(C)` self types with the parser of the ruby-rbs crate: its latest
@@ -159,7 +195,7 @@ impl<'source> MaskedSource<'source> {
         let start = error.location.start();
         let is_self_type = error.token_type == "kSINGLETON"
             && error.error_message == "expected one of class/module/constant name"
-            && follows_self_type_separator(&self.content[..start]);
+            && !follows_other_keyword(&self.content[..start]);
         let Some((name_start, name_end, end)) = is_self_type
             .then(|| singleton_self_type_ranges(&self.content, start))
             .flatten()
@@ -191,6 +227,7 @@ impl<'source> MaskedSource<'source> {
                 name_start,
                 start,
                 end,
+                error: error.clone(),
             }])
             .collect();
         SingletonSelfTypeMask::Masked(MaskedSource {
@@ -209,31 +246,19 @@ fn blank(text: &str) -> String {
         .collect()
 }
 
-fn follows_self_type_separator(preceding: &str) -> bool {
-    preceding
-        .lines()
-        .rev()
-        .map(|line| without_comment(line).trim_end())
-        .find(|line| !line.is_empty())
-        .is_some_and(|line| line.ends_with([':', ',']))
-}
-
-fn without_comment(line: &str) -> &str {
-    let mut quote = None;
-    for (position, character) in line.char_indices() {
-        match (quote, character) {
-            (None, '#') => return &line[..position],
-            (None, '"' | '\'') => quote = Some(character),
-            (Some(opening), _) if character == opening => quote = None,
-            _ => {}
-        }
-    }
-    line
+// Why not leave it to the check after parsing: a later syntax error would be reported instead
+// of this one.
+fn follows_other_keyword(preceding: &str) -> bool {
+    let line = preceding.rsplit('\n').next().unwrap_or_default().trim_end();
+    ["<", "=", "include", "extend", "prepend"]
+        .iter()
+        .any(|keyword| line.ends_with(keyword))
 }
 
 fn next_token_start(content: &str, position: usize) -> usize {
     let rest = &content[position..];
-    let start = position + (rest.len() - rest.trim_start().len());
+    let spaces = rest.len() - rest.trim_start_matches([' ', '\t', '\r', '\n']).len();
+    let start = position + spaces;
     if !content[start..].starts_with('#') {
         return start;
     }
@@ -1191,6 +1216,27 @@ mod tests {
     }
 
     #[test]
+    fn reads_a_singleton_self_type_after_any_text_with_number_signs_and_quotes() {
+        for source in [
+            "%a{#x} module A : singleton(B)\nend\n",
+            "%a{it's} module A : _X, # comment\n singleton(B)\nend\n",
+            "module A : _X['\\'#'], singleton(B)\nend\n",
+            "module A : _X[\"\\\"\"], # comment\n singleton(B)\nend\n",
+            "module A : _X, # comment\r\n singleton(B)\r\nend\r\n",
+            "class C\n  module A : singleton(B)\n  end\nend\n",
+        ] {
+            assert!(parse(source, RbsVersion::Version4_3).is_ok(), "{source}");
+        }
+        for source in [
+            "module A : singleton(\u{3000}B)\nend\n",
+            "module A = singleton(B)\n",
+            "class A\n  extend singleton(B)\nend\n",
+        ] {
+            assert!(parse(source, RbsVersion::Version4_3).is_err(), "{source}");
+        }
+    }
+
+    #[test]
     fn a_singleton_self_type_takes_no_type_arguments() {
         assert_eq!(
             parse("module A : singleton(B)[Integer]\nend\n", RbsVersion::Version4_3).err(),
@@ -1211,6 +1257,10 @@ mod tests {
             (
                 "class A\n  def x: singleton(B)\nend\n",
                 "a.rbs:2:9...2:18: Syntax error: unexpected token for method type, token=`singleton` (kSINGLETON)",
+            ),
+            (
+                "class A < singleton(B)[Integer]\nend\nclass\n",
+                "a.rbs:1:10...1:19: Syntax error: expected one of class/module/constant name, token=`singleton` (kSINGLETON)",
             ),
             (
                 "class A < singleton(B)\nend\n",
