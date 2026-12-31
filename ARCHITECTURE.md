@@ -53,7 +53,9 @@ replaces `singleton(` and `)` of a module self type with spaces before parsing i
 
 Where Steep 2.2 replaced a whole procedure, each procedure implements a trait, and one function chooses between them.
 `SignatureValidation` walks the declarations of a file (`signature/validator/declaration_validator.rs`) for Steep 2.2, and
-the names that the file declares (`signature/validator/type_name_validator.rs`) for the older versions.
+the names that the file declares (`signature/validator/type_name_validator.rs`) for the older versions. `Goto` looks up an
+index of every file (`services/goto_service/resolver.rs`) for Steep 2.2, and asks each target
+(`services/goto_service/target_lookup.rs`) for the older versions.
 
 The server uses the services of `crates/steep` as Steep's language server uses them, through `src/type_checking/`:
 

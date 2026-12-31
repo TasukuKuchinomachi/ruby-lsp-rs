@@ -135,12 +135,14 @@ impl QueryFinder<'_> {
                     .iter()
                     .find(|source| source.path == absolute_path || source.path == path);
                 let Some(source) = source else {
-                    return Err(runtime_error("RuntimeError"));
+                    self.missing_symbol("RuntimeError")?;
+                    continue;
                 };
                 let locator = rbs_locator::Locator::new(&source.directives, &source.declarations);
                 let (key, components) = locator.find(position);
                 let Some(head) = components.first() else {
-                    return Err(runtime_error("RuntimeError"));
+                    self.missing_symbol("RuntimeError")?;
+                    continue;
                 };
                 if key != Some(Key::Name) {
                     continue;
@@ -223,7 +225,15 @@ impl QueryFinder<'_> {
     ) -> Result<bool, GotoError> {
         match location {
             Some(location) => Ok(location.begin_pos <= position && position <= location.end_pos),
-            None => Err(runtime_error("NoMethodError")),
+            None => self.missing_symbol("NoMethodError").map(|()| false),
+        }
+    }
+
+    fn missing_symbol(&self, exception: &str) -> Result<(), GotoError> {
+        if self.steep_version.answers_goto_without_symbol() {
+            Ok(())
+        } else {
+            Err(runtime_error(exception))
         }
     }
 
@@ -260,6 +270,10 @@ impl QueryFinder<'_> {
                                 let singleton = match &definition.member {
                                     DefinitionMember::MethodDefinition(member) => {
                                         member.kind == MethodKind::Singleton
+                                            || (self
+                                                .steep_version
+                                                .goes_to_singleton_method_from_module_function()
+                                                && member.kind == MethodKind::SingletonInstance)
                                     }
                                     DefinitionMember::Attribute(member) => {
                                         member.kind == MemberKind::Singleton

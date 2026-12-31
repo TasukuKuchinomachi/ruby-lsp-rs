@@ -1,25 +1,47 @@
 mod location;
 mod query;
+mod resolver;
 mod target_lookup;
+
+use std::path::Path;
 
 use rbs_definition::ast::TypeName;
 use steep_interface::types::{Type, literal_back_type};
 
 use crate::services::{
-    goto_service::{query::QueryFinder, target_lookup::TargetLookup},
+    goto_service::{query::QueryFinder, resolver::GotoResolver, target_lookup::TargetLookup},
     type_check_service::TypeCheckService,
 };
 
 pub use location::{GotoError, GotoLocation};
 pub use query::{QueryName, parse_name};
 
-pub fn goto_of(service: &TypeCheckService) -> TargetLookup<'_> {
-    TargetLookup {
+pub trait Goto {
+    fn definition(&self, path: &Path, position: usize) -> Result<Vec<GotoLocation>, GotoError>;
+
+    fn implementation(&self, path: &Path, position: usize) -> Result<Vec<GotoLocation>, GotoError>;
+
+    fn type_definition(&self, path: &Path, position: usize)
+    -> Result<Vec<GotoLocation>, GotoError>;
+
+    fn query_definition(&self, name: &QueryName) -> Result<Vec<GotoLocation>, GotoError>;
+}
+
+pub fn goto_of<'service>(service: &'service TypeCheckService) -> Box<dyn Goto + 'service> {
+    let query_finder = QueryFinder {
         service,
-        query_finder: QueryFinder {
+        steep_version: service.steep_version(),
+    };
+    if query_finder.steep_version.looks_up_goto_in_every_file() {
+        Box::new(GotoResolver {
             service,
-            steep_version: service.steep_version(),
-        },
+            query_finder,
+        })
+    } else {
+        Box::new(TargetLookup {
+            service,
+            query_finder,
+        })
     }
 }
 

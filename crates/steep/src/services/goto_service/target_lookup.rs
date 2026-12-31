@@ -1,12 +1,12 @@
 use std::path::Path;
 
-use rbs_definition::{ast::TypeName, environment::ConstantEntry};
+use rbs_definition::{ast::TypeName, environment::ConstantEntry, location::Location};
 
 use crate::{
     method_name::MethodName,
     services::goto_service::{
-        each_type_name,
-        location::{GotoError, GotoLocation, runtime_error},
+        Goto, each_type_name,
+        location::{GotoError, GotoLocation, is_same_place, runtime_error},
         query::{Query, QueryFinder, QueryName, QuerySource, unique_queries},
     },
     services::type_check_service::TypeCheckService,
@@ -17,8 +17,8 @@ pub struct TargetLookup<'service> {
     pub query_finder: QueryFinder<'service>,
 }
 
-impl TargetLookup<'_> {
-    pub fn definition(&self, path: &Path, position: usize) -> Result<Vec<GotoLocation>, GotoError> {
+impl Goto for TargetLookup<'_> {
+    fn definition(&self, path: &Path, position: usize) -> Result<Vec<GotoLocation>, GotoError> {
         let mut locations = Vec::new();
         for query in unique_queries(self.query_finder.queries_at(path, position)?) {
             match query {
@@ -42,7 +42,7 @@ impl TargetLookup<'_> {
         Ok(unique(locations))
     }
 
-    pub fn query_definition(&self, name: &QueryName) -> Result<Vec<GotoLocation>, GotoError> {
+    fn query_definition(&self, name: &QueryName) -> Result<Vec<GotoLocation>, GotoError> {
         let mut locations = Vec::new();
         match name {
             QueryName::TypeName(name) => {
@@ -55,11 +55,7 @@ impl TargetLookup<'_> {
         Ok(unique(locations))
     }
 
-    pub fn implementation(
-        &self,
-        path: &Path,
-        position: usize,
-    ) -> Result<Vec<GotoLocation>, GotoError> {
+    fn implementation(&self, path: &Path, position: usize) -> Result<Vec<GotoLocation>, GotoError> {
         let mut locations = Vec::new();
         for query in unique_queries(self.query_finder.queries_at(path, position)?) {
             match query {
@@ -74,7 +70,7 @@ impl TargetLookup<'_> {
         Ok(unique(locations))
     }
 
-    pub fn type_definition(
+    fn type_definition(
         &self,
         path: &Path,
         position: usize,
@@ -117,7 +113,9 @@ impl TargetLookup<'_> {
         }
         Ok(unique(locations))
     }
+}
 
+impl TargetLookup<'_> {
     fn interface_and_type_alias_locations(
         &self,
         name: &TypeName,
@@ -293,12 +291,26 @@ impl TargetLookup<'_> {
             else {
                 continue;
             };
-            locations.extend(
-                signatures
-                    .rbs_index()
-                    .type_declarations(name)
+            // Why not push every declaration: the index of Steep is a set, and the declarations
+            // are equal when a target loads one file both as a signature and as a library.
+            let mut locations_of_target: Vec<&Location> = Vec::new();
+            for location in signatures
+                .rbs_index()
+                .type_declarations(name)
+                .iter()
+                .filter_map(|declaration| declaration.name_location())
+            {
+                if !locations_of_target
                     .iter()
-                    .filter_map(|declaration| declaration.name_location().cloned())
+                    .any(|existing| is_same_place(&self.service.project, existing, location))
+                {
+                    locations_of_target.push(location);
+                }
+            }
+            locations.extend(
+                locations_of_target
+                    .into_iter()
+                    .cloned()
                     .map(GotoLocation::Rbs),
             );
         }
