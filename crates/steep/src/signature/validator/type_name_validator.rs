@@ -161,7 +161,9 @@ impl TypeNameValidator<'_> {
         let entry = &environment.class_declarations[name];
         let types = ModuleTypes::new(name, entry.type_parameters());
         for declaration in entry.declarations() {
-            if annotations_helper::deprecated_annotation(declaration.annotations()).is_none() {
+            let is_deprecation_itself =
+                annotations_helper::deprecated_annotation(declaration.annotations()).is_some();
+            if !(declaration.declared_in_ruby() || is_deprecation_itself) {
                 self.validator
                     .validate_type_name_deprecation(name, declaration.name_location().cloned());
             }
@@ -191,6 +193,11 @@ impl TypeNameValidator<'_> {
                         self.validate_ancestor_application(name, ancestor)?;
                         let location = match source {
                             AncestorSource::Super => match entry.primary_declaration() {
+                                ClassOrModuleDeclaration::Class(class)
+                                    if class.declared_in_ruby =>
+                                {
+                                    None
+                                }
                                 ClassOrModuleDeclaration::Class(class) => class
                                     .super_class
                                     .as_ref()
