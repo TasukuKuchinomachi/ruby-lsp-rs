@@ -44,7 +44,8 @@ The type checker is a Rust port of Steep, split into crates that mirror Steep an
 the type parameters of a class or module declaration with those of the entry (`ClassEntry#align_params`) for the
 superclass and the self types too, and renames the bounds of renamed type parameters (`AST::TypeParam.rename`).
 Each difference is a method of `RbsVersion` that tells what the version does, such as `aligns_super_class_arguments`, so
-the definition builders never compare versions, and adding a version means filling in the `match` of each method.
+the definition builders never compare versions. `SteepVersion` has the same kind of methods for `crates/steep-interface` and
+`crates/steep`.
 
 The server uses the services of `crates/steep` as Steep's language server uses them, through `src/type_checking/`:
 

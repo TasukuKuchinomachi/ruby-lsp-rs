@@ -599,11 +599,17 @@ fn replace_kernel_class(
 }
 
 impl Builder {
-    pub fn new(environment: Arc<Environment>) -> Builder {
-        Builder::with_definition_builder(Arc::new(DefinitionBuilder::new(environment)))
+    pub fn new(environment: Arc<Environment>, steep_version: SteepVersion) -> Builder {
+        Builder::with_definition_builder(
+            Arc::new(DefinitionBuilder::new(environment)),
+            steep_version,
+        )
     }
 
-    pub fn with_definition_builder(definition_builder: Arc<DefinitionBuilder>) -> Builder {
+    pub fn with_definition_builder(
+        definition_builder: Arc<DefinitionBuilder>,
+        steep_version: SteepVersion,
+    ) -> Builder {
         let environment = definition_builder
             .ancestor_builder
             .shared_environment()
@@ -612,7 +618,7 @@ impl Builder {
             definition_builder,
             factory: Factory::new(environment),
             implicitly_returns_nil: false,
-            steep_version: SteepVersion::default(),
+            steep_version,
             object_shape_cache: RefCell::default(),
             union_shape_cache: RefCell::default(),
             singleton_shape_cache: RefCell::default(),
@@ -1190,7 +1196,7 @@ impl Builder {
                 types.last().cloned().unwrap_or(Type::Nil),
             ))],
         ));
-        if self.steep_version >= SteepVersion::Version2_1_0 {
+        if self.steep_version.converts_tuples_with_to_ary() {
             raw.insert(RawEntry::public(
                 "to_ary",
                 vec![Overload::new(method_type(

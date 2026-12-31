@@ -14,7 +14,6 @@ use crate::{
         type_env::TypeEnv,
     },
 };
-use steep_interface::steep_version::SteepVersion;
 
 impl<'checker> TypeConstruction<'checker> {
     pub fn meta_type(&self, type_: &Type) -> Option<Type> {
@@ -73,7 +72,10 @@ impl<'checker> TypeConstruction<'checker> {
             defined_instance_methods: Rc::default(),
             defined_module_methods: Rc::default(),
         };
-        if self.steep_version() == SteepVersion::Version2_0_0 {
+        if self
+            .steep_version()
+            .requires_singleton_definitions_of_singleton_classes()
+        {
             or_raise(definition_builder.build_singleton(&module_context.class_name));
         }
         let mut type_env = TypeEnv::new(self.context.type_env.constant_env.clone());

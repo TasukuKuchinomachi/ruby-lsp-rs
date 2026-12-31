@@ -1,7 +1,6 @@
 use std::rc::Rc;
 
 use rbs_definition::{ast::TypeName, collections::IndexMap};
-use steep_interface::steep_version::SteepVersion;
 use steep_interface::{
     method_type::{Block, Function, Params},
     substitution::Substitution,
@@ -678,13 +677,14 @@ impl<'checker> TypeConstruction<'checker> {
         let block = match &params.block_param {
             Some(block_param) => match &block_param.type_ {
                 Some(block_param_type) => {
-                    let expanded_type = match self.steep_version() {
-                        SteepVersion::Version2_0_0 => block_param_type.clone(),
-                        SteepVersion::Version2_1_0 => self
-                            .checker
-                            .deep_expand_alias(block_param_type)
-                            .unwrap_or_else(|| block_param_type.clone()),
-                    };
+                    let expanded_type =
+                        if self.steep_version().expands_aliases_of_block_parameters() {
+                            self.checker
+                                .deep_expand_alias(block_param_type)
+                                .unwrap_or_else(|| block_param_type.clone())
+                        } else {
+                            block_param_type.clone()
+                        };
                     match &expanded_type {
                         Type::Proc {
                             function,

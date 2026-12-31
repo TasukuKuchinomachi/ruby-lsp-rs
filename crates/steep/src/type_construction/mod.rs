@@ -62,8 +62,11 @@ pub struct CheckerTables {
 }
 
 impl CheckerTables {
-    pub fn new(definition_builder: Arc<DefinitionBuilder>) -> CheckerTables {
-        let builder = Builder::with_definition_builder(definition_builder);
+    pub fn new(
+        definition_builder: Arc<DefinitionBuilder>,
+        steep_version: SteepVersion,
+    ) -> CheckerTables {
+        let builder = Builder::with_definition_builder(definition_builder, steep_version);
         CheckerTables {
             constant_tables: Arc::new(ConstantTables::new(&builder)),
             type_name_resolver: Arc::new(TypeNameResolver::new(builder.environment())),
@@ -89,7 +92,7 @@ impl Checker {
         implicitly_returns_nil: bool,
         steep_version: SteepVersion,
     ) -> Checker {
-        let tables = CheckerTables::new(definition_builder.clone());
+        let tables = CheckerTables::new(definition_builder.clone(), steep_version);
         Checker::with_tables(
             definition_builder,
             &tables,
@@ -106,9 +109,8 @@ impl Checker {
         implicitly_returns_nil: bool,
         steep_version: SteepVersion,
     ) -> Checker {
-        let mut builder = Builder::with_definition_builder(definition_builder);
+        let mut builder = Builder::with_definition_builder(definition_builder, steep_version);
         builder.implicitly_returns_nil = implicitly_returns_nil;
-        builder.steep_version = steep_version;
         Checker {
             builder,
             constant_resolver: Rc::new(ConstantResolver::new(tables.constant_tables.clone())),
@@ -2034,7 +2036,7 @@ impl<'checker> TypeConstruction<'checker> {
             let mut tuples =
                 self.select_flatten_types(hint, |type_| matches!(type_, Type::Tuple(_)));
             if tuples.is_empty()
-                && self.steep_version() >= SteepVersion::Version2_1_0
+                && self.steep_version().converts_array_hints_with_to_ary()
                 && let Some(converted) = self.try_convert(hint, "to_ary")
             {
                 tuples =

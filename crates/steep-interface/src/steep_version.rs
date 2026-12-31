@@ -44,6 +44,46 @@ impl SteepVersion {
         ))
     }
 
+    pub fn goes_to_method_from_call_with_numbered_block(self) -> bool {
+        self >= SteepVersion::Version2_1_0
+    }
+
+    pub fn skips_goto_in_files_of_no_target(self) -> bool {
+        self >= SteepVersion::Version2_1_0
+    }
+
+    pub fn requires_singleton_definitions_of_singleton_classes(self) -> bool {
+        self < SteepVersion::Version2_1_0
+    }
+
+    pub fn converts_tuples_with_to_ary(self) -> bool {
+        self >= SteepVersion::Version2_1_0
+    }
+
+    pub fn converts_array_hints_with_to_ary(self) -> bool {
+        self >= SteepVersion::Version2_1_0
+    }
+
+    pub fn parses_ruby_3_4(self) -> bool {
+        self >= SteepVersion::Version2_1_0
+    }
+
+    pub fn locates_missing_methods_of_numbered_blocks(self) -> bool {
+        self >= SteepVersion::Version2_1_0
+    }
+
+    pub fn expands_aliases_of_block_parameters(self) -> bool {
+        self >= SteepVersion::Version2_1_0
+    }
+
+    pub fn hints_block_arguments_with_procs(self) -> bool {
+        self >= SteepVersion::Version2_1_0
+    }
+
+    pub fn compares_literals_by_subtyping(self) -> bool {
+        self >= SteepVersion::Version2_1_0
+    }
+
     pub fn supported_names() -> String {
         SteepVersion::ALL
             .iter()

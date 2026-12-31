@@ -72,7 +72,7 @@ impl LoadedSignatures {
 
     pub fn checker_tables(&self) -> &CheckerTables {
         self.checker_tables
-            .get_or_init(|| CheckerTables::new(self.definition_builder.clone()))
+            .get_or_init(|| CheckerTables::new(self.definition_builder.clone(), self.steep_version))
     }
 
     pub fn checker(&self) -> Checker {
