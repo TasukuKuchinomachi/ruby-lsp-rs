@@ -182,7 +182,7 @@ smoke test で確かめられていても、smoke test が確かめていない�
 | `array` | smoke `array` |
 | 配列リテラルの `splat` | e2e `array_literal_with_splat` |
 | メソッド呼び出しの `splat`、`kwsplat` | e2e `call_with_splat_and_keyword_splat` |
-| `class`、`module` | smoke `class`、`module` |
+| `class`、`module` | smoke `class`、`module`（e2e `module_self_type_with_default_argument` で、型引数の既定値を省いた self type を補強） |
 | `sclass`（`class << self`） | e2e `singleton_class_definition`、`instance_and_class_in_singleton_methods`、`instance_and_class_in_other_contexts` |
 | `self` | smoke `self` |
 | `const`、`cbase`、`casgn` | smoke `const` |
@@ -347,4 +347,4 @@ smoke test で確かめられていても、smoke test が確かめていない�
 | `steep check` では確かめられないもの | 8 | 0 | 0 | 8 |
 | 合計 | 260 | 117 | 129 | 14 |
 
-`cases/` には 162 のケースがあります。1 つのケースが複数の項目を確かめることがあるので、ケースの数と e2e の項目数は一致しません。
+`cases/` には 163 のケースがあります。1 つのケースが複数の項目を確かめることがあるので、ケースの数と e2e の項目数は一致しません。
