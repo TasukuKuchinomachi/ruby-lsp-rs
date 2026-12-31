@@ -1,8 +1,6 @@
 class Foo
   def copy: () -> instance
 
-  def other: () -> instance
-
   def give: (instance) -> void
 
   def forward: (instance) -> void

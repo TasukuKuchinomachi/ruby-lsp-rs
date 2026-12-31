@@ -32,3 +32,6 @@ class EqualWithVariables
 
   self.@cache: Integer
 end
+
+class WithSuperClassOnce
+end

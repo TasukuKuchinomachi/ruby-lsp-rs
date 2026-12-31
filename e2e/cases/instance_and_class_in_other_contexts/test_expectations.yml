@@ -39,35 +39,14 @@
         line: 1
         character: 9
     severity: ERROR
-    message: Cannot find implementation of method `::Foo#other`
-    code: Ruby::MethodDefinitionMissing
-  - range:
-      start:
-        line: 1
-        character: 6
-      end:
-        line: 1
-        character: 9
-    severity: ERROR
     message: Cannot find implementation of method `::Foo#target`
     code: Ruby::MethodDefinitionMissing
   - range:
       start:
-        line: 9
-        character: 14
-      end:
-        line: 9
-        character: 29
-    severity: ERROR
-    message: 'Assertion cannot hold: no relationship between inferred type (`nil`)
-      and asserted type (`instance`)'
-    code: Ruby::FalseAssertion
-  - range:
-      start:
-        line: 13
+        line: 8
         character: 4
       end:
-        line: 16
+        line: 11
         character: 7
     severity: ERROR
     message: |-
@@ -79,10 +58,10 @@
     code: Ruby::MethodReturnTypeAnnotationMismatch
   - range:
       start:
-        line: 18
+        line: 13
         character: 17
       end:
-        line: 18
+        line: 13
         character: 22
     severity: ERROR
     message: |-
@@ -94,10 +73,10 @@
     code: Ruby::IncompatibleAnnotation
   - range:
       start:
-        line: 31
+        line: 26
         character: 15
       end:
-        line: 31
+        line: 26
         character: 30
     severity: ERROR
     message: 'Assertion cannot hold: no relationship between inferred type (`nil`)
@@ -105,20 +84,20 @@
     code: Ruby::FalseAssertion
   - range:
       start:
-        line: 32
+        line: 27
         character: 13
       end:
-        line: 32
+        line: 27
         character: 27
     severity: ERROR
     message: Type `::Foo` does not have method `no_such_method`
     code: Ruby::NoMethod
   - range:
       start:
-        line: 39
+        line: 34
         character: 15
       end:
-        line: 39
+        line: 34
         character: 30
     severity: ERROR
     message: 'Assertion cannot hold: no relationship between inferred type (`nil`)
@@ -126,20 +105,20 @@
     code: Ruby::FalseAssertion
   - range:
       start:
-        line: 40
+        line: 35
         character: 13
       end:
-        line: 40
+        line: 35
         character: 27
     severity: ERROR
     message: Type `::Foo` does not have method `no_such_method`
     code: Ruby::NoMethod
   - range:
       start:
-        line: 47
+        line: 42
         character: 13
       end:
-        line: 47
+        line: 42
         character: 28
     severity: ERROR
     message: 'Assertion cannot hold: no relationship between inferred type (`nil`)
@@ -147,20 +126,20 @@
     code: Ruby::FalseAssertion
   - range:
       start:
-        line: 48
+        line: 43
         character: 11
       end:
-        line: 48
+        line: 43
         character: 25
     severity: ERROR
     message: Type `::Box[T]` does not have method `no_such_method`
     code: Ruby::NoMethod
   - range:
       start:
-        line: 53
+        line: 48
         character: 11
       end:
-        line: 53
+        line: 48
         character: 26
     severity: ERROR
     message: 'Assertion cannot hold: no relationship between inferred type (`nil`)
@@ -168,20 +147,20 @@
     code: Ruby::FalseAssertion
   - range:
       start:
-        line: 54
+        line: 49
         character: 9
       end:
-        line: 54
+        line: 49
         character: 23
     severity: ERROR
     message: Type `::Box[T]` does not have method `no_such_method`
     code: Ruby::NoMethod
   - range:
       start:
-        line: 61
+        line: 56
         character: 11
       end:
-        line: 61
+        line: 56
         character: 26
     severity: ERROR
     message: 'Assertion cannot hold: no relationship between inferred type (`nil`)
@@ -189,10 +168,10 @@
     code: Ruby::FalseAssertion
   - range:
       start:
-        line: 62
+        line: 57
         character: 9
       end:
-        line: 62
+        line: 57
         character: 23
     severity: ERROR
     message: Type `(::Object & ::Mod)` does not have method `no_such_method`
