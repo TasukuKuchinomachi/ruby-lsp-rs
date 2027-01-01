@@ -11,7 +11,9 @@ use steep::{
     expectations::{Diagnostic, Expectations, Outcome, compare},
     project::dsl,
     ruby_exception,
-    services::type_check_service::{check_project, to_expectations},
+    services::type_check_service::{
+        CheckResult, check_project, to_expectations, to_printed_diagnostics,
+    },
     steep_gem::detect_steep_version,
     strict::{EnabledChecks, GROUPS, StrictCheck},
 };
@@ -167,7 +169,7 @@ fn type_check(
     rbs_release: Option<&str>,
     ruby: Option<&Path>,
     jobs: usize,
-) -> Result<(Expectations, Vec<String>), String> {
+) -> Result<CheckResult, String> {
     let base_directory =
         env::current_dir().map_err(|error| format!("cannot get the current directory: {error}"))?;
     let steepfile = base_directory.join("Steepfile");
@@ -181,7 +183,7 @@ fn type_check(
     let rbs_gem = project_rbs_gem(&base_directory, ruby, rbs_release)?;
     steep_version.check_rbs_gem(&rbs_gem)?;
     let result = check_project(&project, enabled_checks, steep_version, &rbs_gem, jobs)?;
-    Ok((to_expectations(&result), result.failures))
+    Ok(result)
 }
 
 fn print_diagnostic(prefix: &str, file: &str, diagnostic: &Diagnostic, source: bool) {
@@ -337,7 +339,7 @@ fn print_result(actual: &Expectations) -> Result<ExitCode, String> {
 }
 
 fn check(options: CheckOptions) -> Result<ExitCode, String> {
-    let (actual, failures) = type_check(
+    let result = type_check(
         &options.enabled_checks,
         options.steep_version,
         options.rbs_release.as_deref(),
@@ -350,14 +352,15 @@ fn check(options: CheckOptions) -> Result<ExitCode, String> {
         options.with_expectations_path,
         options.save_expectations_path,
     ) {
-        (Some(path), _) => check_with_expectations(&path, &actual),
-        (None, Some(path)) => save_expectations(&path, &actual),
-        (None, None) => print_result(&actual),
+        (Some(path), _) => check_with_expectations(&path, &to_expectations(&result)),
+        (None, Some(path)) => save_expectations(&path, &to_expectations(&result)),
+        (None, None) => print_result(&to_printed_diagnostics(&result)),
     }?;
+    let failures = &result.failures;
     if failures.is_empty() {
         return Ok(exit_code);
     }
-    for failure in &failures {
+    for failure in failures {
         eprintln!("ruby-type-check: {failure}");
     }
     Err(format!(
