@@ -617,7 +617,7 @@ impl Builder {
             .clone();
         Builder {
             definition_builder,
-            factory: Factory::new(environment),
+            factory: Factory::new(environment, steep_version),
             implicitly_returns_nil: false,
             steep_version,
             object_shape_cache: RefCell::default(),

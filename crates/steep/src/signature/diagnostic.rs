@@ -18,6 +18,8 @@ use crate::expectations::{self, Position, Range};
 pub struct Diagnostic {
     pub error_name: &'static str,
     pub location: Option<Location>,
+    pub related_locations: Vec<Location>,
+    pub related_location_message: String,
     pub header_line: String,
     pub detail_lines: Option<String>,
 }
@@ -31,6 +33,8 @@ impl Diagnostic {
         Diagnostic {
             error_name,
             location,
+            related_locations: Vec::new(),
+            related_location_message: "Related location".to_string(),
             header_line,
             detail_lines: None,
         }
@@ -46,6 +50,41 @@ impl Diagnostic {
             .collect();
         self.detail_lines = (!lines.is_empty()).then(|| lines.join("\n"));
         self
+    }
+
+    fn with_related_locations(
+        self,
+        related_locations: Vec<Location>,
+        related_location_message: String,
+    ) -> Diagnostic {
+        Diagnostic {
+            related_locations,
+            related_location_message,
+            ..self
+        }
+    }
+
+    pub fn relocated_to_each_location_in(&self, path: &str) -> Vec<Diagnostic> {
+        let locations: Vec<&Location> = self
+            .location
+            .iter()
+            .chain(&self.related_locations)
+            .collect();
+        locations
+            .iter()
+            .enumerate()
+            .filter(|(_, location)| location.name() == path)
+            .map(|(index, location)| Diagnostic {
+                location: Some((*location).clone()),
+                related_locations: locations
+                    .iter()
+                    .enumerate()
+                    .filter(|(other_index, _)| *other_index != index)
+                    .map(|(_, other)| (*other).clone())
+                    .collect(),
+                ..self.clone()
+            })
+            .collect()
     }
 
     pub fn diagnostic_code(&self) -> String {
@@ -92,6 +131,14 @@ impl Diagnostic {
             message: self.full_message(),
             code: self.diagnostic_code(),
         })
+    }
+
+    pub fn same_kind_and_location(&self, other: &Diagnostic) -> bool {
+        self.error_name == other.error_name
+            && match (&self.location, &other.location) {
+                (Some(location), Some(other_location)) => location.same_range(other_location),
+                _ => false,
+            }
     }
 
     pub fn same_as(&self, other: &Diagnostic) -> bool {
@@ -185,11 +232,7 @@ pub fn from_rbs_error(error: &RbsError, factory: Option<&Factory>) -> Result<Dia
         RbsError::NoTypeFound { type_name, .. }
         | RbsError::NoSuperclassFound { type_name, .. }
         | RbsError::NoMixinFound { type_name, .. }
-        | RbsError::NoSelfTypeFound { type_name, .. } => Diagnostic::new(
-            "UnknownTypeName",
-            location,
-            format!("Cannot find type `{type_name}`"),
-        ),
+        | RbsError::NoSelfTypeFound { type_name, .. } => unknown_type_name(type_name, location),
         RbsError::InvalidOverloadMethod {
             type_name,
             method_name,
@@ -214,6 +257,15 @@ pub fn from_rbs_error(error: &RbsError, factory: Option<&Factory>) -> Result<Dia
             format!(
                 "Non-overloading method definition of `{method_name}` in `{type_name}` cannot be duplicated"
             ),
+        )
+        .with_related_locations(
+            match error {
+                RbsError::DuplicatedMethodDefinition { locations, .. } => {
+                    locations.iter().skip(1).flatten().cloned().collect()
+                }
+                _ => Vec::new(),
+            },
+            format!("Another definition of `{method_name}`"),
         ),
         RbsError::UnknownMethodAlias {
             type_name,
@@ -352,6 +404,14 @@ pub fn from_rbs_error(error: &RbsError, factory: Option<&Factory>) -> Result<Dia
         }
     };
     Ok(diagnostic)
+}
+
+pub fn unknown_type_name(name: &TypeName, location: Option<Location>) -> Diagnostic {
+    Diagnostic::new(
+        "UnknownTypeName",
+        location,
+        format!("Cannot find type `{name}`"),
+    )
 }
 
 pub fn type_param_default_reference(name: &str, location: Option<Location>) -> Diagnostic {

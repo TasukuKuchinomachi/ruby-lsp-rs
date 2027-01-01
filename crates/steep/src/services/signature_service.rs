@@ -21,14 +21,13 @@ use rbs_definition::{
 use steep_interface::steep_version::SteepVersion;
 
 use crate::{
-    environment_loader,
     index::rbs_index::RbsIndex,
     inline_source,
     project::{Project, Target, UniquePaths},
-    services::content_change::ContentChange,
+    services::{content_change::ContentChange, library_files::LibraryFiles},
     signature::{
         diagnostic::{Diagnostic, from_rbs_error},
-        validator::TypeNameValidation,
+        validator::{SignatureValidation, signature_validation_of},
     },
     type_construction::{Checker, CheckerTables},
 };
@@ -45,7 +44,7 @@ pub struct LoadedSignatures {
     pub implicitly_returns_nil: bool,
     pub steep_version: SteepVersion,
     checker_tables: OnceLock<CheckerTables>,
-    signature_validation: OnceLock<TypeNameValidation>,
+    signature_validation: OnceLock<Box<dyn SignatureValidation>>,
     rbs_index: OnceLock<RbsIndex>,
 }
 
@@ -84,9 +83,10 @@ impl LoadedSignatures {
         )
     }
 
-    pub fn signature_validation(&self) -> &TypeNameValidation {
+    pub fn signature_validation(&self) -> &dyn SignatureValidation {
         self.signature_validation
-            .get_or_init(|| TypeNameValidation::new(&self.environment))
+            .get_or_init(|| signature_validation_of(&self.environment, self.steep_version))
+            .as_ref()
     }
 
     pub fn rbs_index(&self) -> &RbsIndex {
@@ -270,13 +270,12 @@ impl SignatureService {
         rbs_gem: &RbsGem,
         project: &Project,
         target: &Target,
+        library_files: &LibraryFiles,
         steep_version: SteepVersion,
         jobs: usize,
     ) -> Result<SignatureService, String> {
-        let library_files =
-            environment_loader::library_files(rbs_gem, project, project.options(target))?;
         let (library_sources, library_error) =
-            match library_sources(&library_files, jobs, rbs_gem.version)? {
+            match library_sources(library_files.of_target(target)?, jobs, rbs_gem.version)? {
                 Ok(sources) => (sources, None),
                 Err(diagnostic) => {
                     let core =
@@ -286,7 +285,10 @@ impl SignatureService {
                 }
             };
 
-        let paths = signature_paths_for(project, target);
+        let paths: Vec<PathBuf> = signature_paths_for(project, target)
+            .into_iter()
+            .filter(|path| library_files.loads_as_signature(project, &target.name, path))
+            .collect();
         let inline_paths = inline_source::signature_paths_for(project, target);
         let mut files = IndexMap::default();
         let loaded = map_in_parallel(&paths, jobs, |path| {
