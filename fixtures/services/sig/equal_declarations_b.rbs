@@ -1,0 +1,34 @@
+class EqualWithMembers
+  include Comparable
+  extend Comparable
+  prepend Comparable
+
+  attr_reader size: Integer
+  attr_accessor self.limit: ^(Integer) -> String
+
+  alias length size
+
+  @width: Integer
+  @@count: Integer
+  self.@cache: Integer
+
+  private
+
+  class Nested
+  end
+end
+
+class EqualWithMethod
+  def same: () -> void
+end
+
+module EqualWithSelfType : Comparable
+end
+
+class EqualWithVariables
+  @width: Integer
+
+  @@count: Integer
+
+  self.@cache: Integer
+end

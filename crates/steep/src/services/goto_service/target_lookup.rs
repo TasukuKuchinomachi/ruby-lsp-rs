@@ -1,11 +1,15 @@
 use std::path::Path;
 
-use rbs_definition::{ast::TypeName, environment::ConstantEntry};
+use rbs_definition::{
+    ast::{ClassDeclaration, Declaration, Member, TypeName},
+    environment::ConstantEntry,
+    rbs_version::RbsVersion,
+};
 
 use crate::{
     method_name::MethodName,
     services::goto_service::{
-        each_type_name,
+        Goto, each_type_name,
         location::{GotoError, GotoLocation, runtime_error},
         query::{Query, QueryFinder, QueryName, QuerySource, unique_queries},
     },
@@ -17,8 +21,8 @@ pub struct TargetLookup<'service> {
     pub query_finder: QueryFinder<'service>,
 }
 
-impl TargetLookup<'_> {
-    pub fn definition(&self, path: &Path, position: usize) -> Result<Vec<GotoLocation>, GotoError> {
+impl Goto for TargetLookup<'_> {
+    fn definition(&self, path: &Path, position: usize) -> Result<Vec<GotoLocation>, GotoError> {
         let mut locations = Vec::new();
         for query in unique_queries(self.query_finder.queries_at(path, position)?) {
             match query {
@@ -42,7 +46,7 @@ impl TargetLookup<'_> {
         Ok(unique(locations))
     }
 
-    pub fn query_definition(&self, name: &QueryName) -> Result<Vec<GotoLocation>, GotoError> {
+    fn query_definition(&self, name: &QueryName) -> Result<Vec<GotoLocation>, GotoError> {
         let mut locations = Vec::new();
         match name {
             QueryName::TypeName(name) => {
@@ -55,11 +59,7 @@ impl TargetLookup<'_> {
         Ok(unique(locations))
     }
 
-    pub fn implementation(
-        &self,
-        path: &Path,
-        position: usize,
-    ) -> Result<Vec<GotoLocation>, GotoError> {
+    fn implementation(&self, path: &Path, position: usize) -> Result<Vec<GotoLocation>, GotoError> {
         let mut locations = Vec::new();
         for query in unique_queries(self.query_finder.queries_at(path, position)?) {
             match query {
@@ -74,7 +74,7 @@ impl TargetLookup<'_> {
         Ok(unique(locations))
     }
 
-    pub fn type_definition(
+    fn type_definition(
         &self,
         path: &Path,
         position: usize,
@@ -117,7 +117,9 @@ impl TargetLookup<'_> {
         }
         Ok(unique(locations))
     }
+}
 
+impl TargetLookup<'_> {
     fn interface_and_type_alias_locations(
         &self,
         name: &TypeName,
@@ -293,11 +295,20 @@ impl TargetLookup<'_> {
             else {
                 continue;
             };
-            locations.extend(
-                signatures
-                    .rbs_index()
-                    .type_declarations(name)
+            let rbs_version = signatures.environment.rbs_version;
+            // Why not push every declaration: the index of Steep is a set.
+            let mut declarations_of_target: Vec<&Declaration> = Vec::new();
+            for declaration in signatures.rbs_index().type_declarations(name) {
+                if !declarations_of_target
                     .iter()
+                    .any(|existing| is_same_element(existing, declaration, rbs_version))
+                {
+                    declarations_of_target.push(declaration);
+                }
+            }
+            locations.extend(
+                declarations_of_target
+                    .into_iter()
                     .filter_map(|declaration| declaration.name_location().cloned())
                     .map(GotoLocation::Rbs),
             );
@@ -313,4 +324,82 @@ fn unique(locations: Vec<GotoLocation>) -> Vec<GotoLocation> {
         }
     }
     unique
+}
+
+// Why not take a method as equal to the same method: its types have no hash of their own in rbs,
+// so the set of Steep keeps every declaration that has one. The declarations of inline RBS have
+// no equality in rbs either.
+fn is_same_element(left: &Declaration, right: &Declaration, rbs_version: RbsVersion) -> bool {
+    let has_same_members = |left: &[Member], right: &[Member]| {
+        left.len() == right.len()
+            && left
+                .iter()
+                .zip(right)
+                .all(|(left, right)| is_same_member(left, right, rbs_version))
+    };
+    match (left, right) {
+        (Declaration::Class(left), Declaration::Class(right)) => {
+            let super_class_of = |class: &ClassDeclaration| {
+                class
+                    .super_class
+                    .as_ref()
+                    .map(|super_class| (super_class.name.clone(), super_class.args.clone()))
+            };
+            !(left.declared_in_ruby || right.declared_in_ruby)
+                && left.name == right.name
+                && left.type_parameters == right.type_parameters
+                && super_class_of(left) == super_class_of(right)
+                && has_same_members(&left.members, &right.members)
+        }
+        (Declaration::Module(left), Declaration::Module(right)) => {
+            let has_same_self_types = left.self_types.len() == right.self_types.len()
+                && left
+                    .self_types
+                    .iter()
+                    .zip(&right.self_types)
+                    .all(|(left, right)| left.same_type(right));
+            let compares_self_types = left.self_types.is_empty()
+                || rbs_version.deduplicates_module_self_types_with_locations();
+            !(left.declared_in_ruby || right.declared_in_ruby)
+                && left.name == right.name
+                && left.type_parameters == right.type_parameters
+                && compares_self_types
+                && has_same_self_types
+                && has_same_members(&left.members, &right.members)
+        }
+        _ => false,
+    }
+}
+
+fn is_same_member(left: &Member, right: &Member, rbs_version: RbsVersion) -> bool {
+    match (left, right) {
+        (Member::Attribute(left), Member::Attribute(right)) => {
+            left.attribute_kind == right.attribute_kind
+                && left.name == right.name
+                && left.type_ == right.type_
+                && left.instance_variable == right.instance_variable
+                && left.kind == right.kind
+                && left.visibility == right.visibility
+        }
+        (Member::Alias(left), Member::Alias(right)) => {
+            left.new_name == right.new_name
+                && left.old_name == right.old_name
+                && left.kind == right.kind
+        }
+        (Member::Mixin(left), Member::Mixin(right)) => {
+            left.mixin_kind == right.mixin_kind
+                && left.name == right.name
+                && left.args == right.args
+        }
+        (Member::Variable(left), Member::Variable(right)) => {
+            left.variable_kind == right.variable_kind
+                && left.name == right.name
+                && left.type_ == right.type_
+        }
+        (Member::Visibility(left), Member::Visibility(right)) => left == right,
+        (Member::Declaration(left), Member::Declaration(right)) => {
+            is_same_element(left, right, rbs_version)
+        }
+        _ => false,
+    }
 }

@@ -91,7 +91,7 @@ impl LoadedSignatures {
 
     pub fn rbs_index(&self) -> &RbsIndex {
         self.rbs_index
-            .get_or_init(|| RbsIndex::build(&self.environment))
+            .get_or_init(|| RbsIndex::build(&self.environment, self.steep_version))
     }
 }
 

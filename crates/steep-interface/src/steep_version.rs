@@ -64,6 +64,18 @@ impl SteepVersion {
         self >= SteepVersion::Version2_1_0
     }
 
+    pub fn looks_up_goto_in_every_file(self) -> bool {
+        self >= SteepVersion::Version2_2_0
+    }
+
+    pub fn answers_goto_without_symbol(self) -> bool {
+        self >= SteepVersion::Version2_2_0
+    }
+
+    pub fn answers_goto_with_uris(self) -> bool {
+        self >= SteepVersion::Version2_2_0
+    }
+
     pub fn validates_signatures_by_declaration(self) -> bool {
         self >= SteepVersion::Version2_2_0
     }
@@ -125,6 +137,10 @@ impl SteepVersion {
     }
 
     pub fn treats_undefined_type_names_as_untyped(self) -> bool {
+        self >= SteepVersion::Version2_2_0
+    }
+
+    pub fn indexes_every_member_declared_in_ruby(self) -> bool {
         self >= SteepVersion::Version2_2_0
     }
 

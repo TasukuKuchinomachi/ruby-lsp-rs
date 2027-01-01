@@ -1,8 +1,8 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use rbs_definition::location::Location;
 
-use crate::ruby::node::SourceRange;
+use crate::{project::Project, ruby::node::SourceRange};
 
 #[derive(Clone, Debug)]
 pub enum GotoLocation {
@@ -36,4 +36,13 @@ pub enum GotoError {
 
 pub(super) fn runtime_error(name: &str) -> GotoError {
     GotoError::Runtime(name.to_string())
+}
+
+// Why not compare the buffers: each target loads its own copy of the same signature file, and a
+// target that loads it as a library names it by its absolute path.
+pub(super) fn is_same_place(project: &Project, left: &Location, right: &Location) -> bool {
+    left.start() == right.start()
+        && left.end() == right.end()
+        && project.absolute_path(Path::new(left.name()))
+            == project.absolute_path(Path::new(right.name()))
 }
