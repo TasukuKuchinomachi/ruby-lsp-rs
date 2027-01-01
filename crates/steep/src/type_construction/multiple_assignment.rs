@@ -129,8 +129,8 @@ impl<'checker> TypeConstruction<'checker> {
             &variance,
             &variables,
             Some(self.self_type().clone()),
-            Some(self.module_context().instance_type.clone()),
-            Some(self.module_context().module_type.clone()),
+            Some(self.context.instance_type.clone()),
+            Some(self.context.class_type.clone()),
         ))
         .unwrap_or_else(|error| {
             ruby_exception::raise(RubyException::new(

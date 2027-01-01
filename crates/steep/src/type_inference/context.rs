@@ -176,6 +176,8 @@ pub struct Context {
     pub break_context: Option<BreakContext>,
     pub module_context: Rc<ModuleContext>,
     pub self_type: Type,
+    pub instance_type: Type,
+    pub class_type: Type,
     pub type_env: TypeEnv,
     pub call_context: CallContext,
     pub variable_context: Rc<TypeVariableContext>,

@@ -466,6 +466,8 @@ impl<'checker> TypeConstruction<'checker> {
             .cloned()
             .unwrap_or_else(|| self.self_type().clone());
         let mut module_context = self.context.module_context.clone();
+        let mut instance_type = self.context.instance_type.clone();
+        let mut class_type = self.context.class_type.clone();
         if let Some((name, args)) = &block_annotations.implement_module {
             let nesting = self.nesting();
             let module_name = self
@@ -478,6 +480,8 @@ impl<'checker> TypeConstruction<'checker> {
             };
             module_context = Rc::new(self.default_module_context(Some(&implement_name), nesting));
             self_type = module_context.module_type.clone();
+            instance_type = module_context.instance_type.clone();
+            class_type = module_context.module_type.clone();
         }
         if let Some(annotation_self_type) = &block_annotations.self_type {
             self_type = annotation_self_type.clone();
@@ -497,6 +501,8 @@ impl<'checker> TypeConstruction<'checker> {
                 break_context: Some(break_context),
                 module_context,
                 self_type,
+                instance_type,
+                class_type,
                 type_env,
                 call_context: self.context.call_context.clone(),
                 variable_context: self.context.variable_context.clone(),
