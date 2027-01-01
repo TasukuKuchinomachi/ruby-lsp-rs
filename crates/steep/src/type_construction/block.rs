@@ -4,6 +4,7 @@ use rbs_definition::{ast::TypeName, collections::IndexMap};
 use steep_interface::{
     method_type::{Block, Function, Params},
     substitution::Substitution,
+    subtyping::constraints::{Constraints, SharedConstraints},
     types::Type,
 };
 
@@ -431,7 +432,8 @@ impl<'checker> TypeConstruction<'checker> {
                 .insert(name, (annotation_type.clone(), Some(annotation_type)));
         }
 
-        let break_type = match &block_annotations.break_type {
+        let annotated_break_type = block_annotations.break_type.clone();
+        let break_type_with_node_type = match &annotated_break_type {
             Some(break_type) => Some(
                 self.union_type(
                     node_type_hint
@@ -447,9 +449,16 @@ impl<'checker> TypeConstruction<'checker> {
             body_type: block_annotations.block_type.clone(),
         };
         let break_context = BreakContext {
-            unchecked_break: break_type.is_none(),
+            unchecked_break: break_type_with_node_type.is_none(),
             unchecked_next: block_next_type.is_none(),
-            break_type: break_type.unwrap_or(Type::Any),
+            break_hint: annotated_break_type
+                .clone()
+                .or_else(|| node_type_hint.cloned()),
+            break_type: if self.includes_jump_values_in_types() {
+                annotated_break_type
+            } else {
+                Some(break_type_with_node_type.unwrap_or(Type::Any))
+            },
             next_type: Some(block_next_type.cloned().unwrap_or(Type::Any)),
         };
 
@@ -500,6 +509,8 @@ impl<'checker> TypeConstruction<'checker> {
         node: &Rc<Node>,
         block_type_hint: Option<&Type>,
         block_body: Option<&Rc<Node>>,
+        next_type: Option<&Type>,
+        constraints: SharedConstraints,
     ) -> Type {
         let Some(block_body) = block_body else {
             return Type::Nil;
@@ -511,7 +522,17 @@ impl<'checker> TypeConstruction<'checker> {
             .and_then(|context| context.body_type.clone());
         let hint = annotated_body_type.as_ref().or(block_type_hint);
         let body_pair = self.synthesize(block_body, hint, false);
-        let mut body_type = body_pair.type_.clone();
+        let mut body_type = if self.includes_jump_values_in_types() {
+            let next_types = self.checked_next_types(block_body, next_type, constraints);
+            self.union_type(
+                [body_pair.type_.clone()]
+                    .into_iter()
+                    .chain(next_types)
+                    .collect(),
+            )
+        } else {
+            body_pair.type_.clone()
+        };
         if let Some(annotated_body_type) = annotated_body_type {
             if let Some(result) = self.no_subtyping(&body_type, &annotated_body_type) {
                 self.add_error(diagnostics::block_body_type_mismatch(
@@ -531,6 +552,30 @@ impl<'checker> TypeConstruction<'checker> {
             )
         });
         body_type
+    }
+
+    fn checked_next_types(
+        &self,
+        block_body: &Rc<Node>,
+        next_type: Option<&Type>,
+        constraints: SharedConstraints,
+    ) -> Vec<Type> {
+        self.jump_values(Some(block_body), "next")
+            .into_iter()
+            .filter_map(|(next_node, type_)| {
+                let Some(next_type) = next_type else {
+                    return Some(type_);
+                };
+                let result = self.check_relation_with(&type_, next_type, constraints.clone());
+                if result.is_success() {
+                    return Some(type_);
+                }
+                self.add_error(diagnostics::break_type_mismatch(
+                    &next_node, next_type, &type_, &result,
+                ));
+                None
+            })
+            .collect()
     }
 
     pub fn type_block_without_hint(
@@ -559,7 +604,13 @@ impl<'checker> TypeConstruction<'checker> {
                     .constr;
             }
         }
-        let block_type = block_constr.synthesize_block(node, None, block_body);
+        let block_type = block_constr.synthesize_block(
+            node,
+            None,
+            block_body,
+            None,
+            Constraints::empty().shared(),
+        );
         if let Some(expected_block_type) = block_constr
             .context
             .block_context
@@ -734,8 +785,13 @@ impl<'checker> TypeConstruction<'checker> {
 
         let return_type = match body_node {
             Some(body_node) => {
-                let return_type =
-                    block_constr.synthesize_block(node, return_hint.as_ref(), Some(body_node));
+                let return_type = block_constr.synthesize_block(
+                    node,
+                    return_hint.as_ref(),
+                    Some(body_node),
+                    return_hint.as_ref(),
+                    Constraints::empty().shared(),
+                );
                 let mut return_type = return_type.substitute(&Substitution::build(
                     &[],
                     &[],

@@ -101,11 +101,23 @@ impl SteepVersion {
         self >= SteepVersion::Version2_2_0
     }
 
+    pub fn jumps_from_for_loops_with_break(self) -> bool {
+        self >= SteepVersion::Version2_2_0
+    }
+
+    pub fn includes_jump_values_in_types(self) -> bool {
+        self >= SteepVersion::Version2_2_0
+    }
+
     pub fn refines_pure_calls_of_case_values(self) -> bool {
         self >= SteepVersion::Version2_2_0
     }
 
     pub fn prefers_narrower_return_types_of_pure_calls(self) -> bool {
+        self >= SteepVersion::Version2_2_0
+    }
+
+    pub fn solves_hints_after_block_bodies(self) -> bool {
         self >= SteepVersion::Version2_2_0
     }
 
