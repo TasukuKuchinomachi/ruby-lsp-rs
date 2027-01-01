@@ -9,6 +9,7 @@ use super::{Pair, TypeConstruction};
 use crate::{
     diagnostic::ruby as diagnostics,
     ruby::node::{Child, Node, SourceRange},
+    ruby_exception,
     type_inference::{
         logic_type_interpreter::{LogicTypeInterpreter, Result},
         type_env::{PureCall, TypeEnv, node_key},
@@ -411,8 +412,16 @@ impl<'logic, 'checker> CaseWhen<'logic, 'checker> {
             return None;
         }
         env.get_node(value_node)?;
-        let mut env = env.clone();
         let type_ = env.get(&self.var_name);
+        if self
+            .initial_constr
+            .steep_version()
+            .refines_pure_calls_of_case_values()
+        {
+            let type_ = type_.unwrap_or_else(|| ruby_exception::raise_runtime_error(""));
+            return Some(self.logic.refine_pure_call(env, value_node, type_));
+        }
+        let mut env = env.clone();
         env.pure_method_calls.insert(
             node_key(value_node),
             PureCall {

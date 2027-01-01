@@ -101,6 +101,18 @@ impl SteepVersion {
         self >= SteepVersion::Version2_2_0
     }
 
+    pub fn refines_pure_calls_of_case_values(self) -> bool {
+        self >= SteepVersion::Version2_2_0
+    }
+
+    pub fn prefers_narrower_return_types_of_pure_calls(self) -> bool {
+        self >= SteepVersion::Version2_2_0
+    }
+
+    pub fn narrows_record_unions_by_keys(self) -> bool {
+        self >= SteepVersion::Version2_2_0
+    }
+
     pub fn supported_names() -> String {
         SteepVersion::ALL
             .iter()
