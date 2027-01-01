@@ -16,6 +16,7 @@ use crate::{
     location::{AstLocation, Location, TypeLocation},
     method_builder::{MethodBuilder, MethodEntry, Methods, Original},
     once_map::OnceMap,
+    rbs_version::RbsVersion,
     substitution::{Substitution, application},
     variance_calculator::VarianceCalculator,
 };
@@ -24,6 +25,15 @@ use crate::{
 pub enum DefinitionMember {
     MethodDefinition(Arc<MethodDefinition>),
     Attribute(Arc<Attribute>),
+}
+
+impl DefinitionMember {
+    fn is_singleton(&self) -> bool {
+        match self {
+            DefinitionMember::MethodDefinition(member) => member.kind != MethodKind::Instance,
+            DefinitionMember::Attribute(member) => member.kind == MemberKind::Singleton,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -87,7 +97,7 @@ impl Method {
         locations
     }
 
-    fn substitute(&self, substitution: &Substitution) -> Method {
+    fn substitute(&self, substitution: &Substitution, rbs_version: RbsVersion) -> Method {
         if substitution.is_empty() {
             return self.clone();
         }
@@ -95,12 +105,12 @@ impl Method {
             super_method: self
                 .super_method
                 .as_ref()
-                .map(|method| Arc::new(method.substitute(substitution))),
+                .map(|method| Arc::new(method.substitute(substitution, rbs_version))),
             defs: self
                 .defs
                 .iter()
                 .map(|definition| TypeDefinition {
-                    type_: Arc::new(definition.type_.substitute(substitution)),
+                    type_: Arc::new(definition.type_.substitute(substitution, rbs_version)),
                     ..definition.clone()
                 })
                 .collect(),
@@ -122,6 +132,17 @@ pub struct VariableSource {
     pub kind: VariableSourceKind,
     pub name: String,
     pub location: Option<Location>,
+}
+
+impl VariableSource {
+    fn same_declaration(&self, other: &VariableSource) -> bool {
+        match (&self.location, &other.location) {
+            (Some(location), Some(other_location)) => {
+                self.kind == other.kind && location.same_range(other_location)
+            }
+            _ => false,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -166,7 +187,7 @@ pub struct Definition {
 }
 
 impl Definition {
-    fn substitute(&self, substitution: &Substitution) -> Definition {
+    fn substitute(&self, substitution: &Substitution, rbs_version: RbsVersion) -> Definition {
         if substitution.is_empty() {
             return self.clone();
         }
@@ -181,7 +202,12 @@ impl Definition {
             methods: self
                 .methods
                 .iter()
-                .map(|(name, method)| (name.clone(), Arc::new(method.substitute(substitution))))
+                .map(|(name, method)| {
+                    (
+                        name.clone(),
+                        Arc::new(method.substitute(substitution, rbs_version)),
+                    )
+                })
                 .collect(),
             instance_variables: variables(&self.instance_variables),
             class_variables: variables(&self.class_variables),
@@ -315,7 +341,7 @@ impl DefinitionBuilder {
             .normalize_type_name(&absolute_name)
             .unwrap_or_else(|| absolute_name.clone());
         let rbs_version = self.environment().rbs_version;
-        if self.environment().is_type_name(&normalized) {
+        if self.environment().is_resolved(name) && self.environment().is_type_name(&normalized) {
             return Ok(());
         }
         Err(RbsError::NoTypeFound {
@@ -626,7 +652,7 @@ impl DefinitionBuilder {
         mut variable: DefinitionVariable,
     ) -> Result<(), RbsError> {
         variable.parent_variable = variables.get(&name).cloned().map(Box::new);
-        validate_variable(&variable)?;
+        validate_variable(&variable, self.environment().rbs_version)?;
         variables.insert(name, variable);
         Ok(())
     }
@@ -649,7 +675,9 @@ impl DefinitionBuilder {
             for (method_name, method) in &self_type_definition.methods {
                 self_type_methods.insert(
                     method_name.clone(),
-                    Arc::new(method.substitute(&self_type_substitution)),
+                    Arc::new(
+                        method.substitute(&self_type_substitution, self.environment().rbs_version),
+                    ),
                 );
             }
         }
@@ -819,9 +847,10 @@ impl DefinitionBuilder {
                         let mut super_definition = self.build_instance(name)?;
                         if !args.is_empty() {
                             self.validate_types_presence(args)?;
-                            super_definition = Arc::new(
-                                super_definition.substitute(&self.type_application(name, args)?),
-                            );
+                            super_definition = Arc::new(super_definition.substitute(
+                                &self.type_application(name, args)?,
+                                self.environment().rbs_version,
+                            ));
                         }
                         definition.methods.extend(super_definition.methods.clone());
                         definition
@@ -856,10 +885,10 @@ impl DefinitionBuilder {
                 Ancestor::Instance { .. } => None,
             })
             .map(|name| {
-                Ok(Arc::new(
-                    self.build_singleton(name)?
-                        .substitute(&self.instance_and_class_substitution(name)),
-                ))
+                Ok(Arc::new(self.build_singleton(name)?.substitute(
+                    &self.instance_and_class_substitution(name),
+                    self.environment().rbs_version,
+                )))
             })
             .collect::<Result<_, RbsError>>()?;
         for singleton_definition in &singleton_definitions {
@@ -1033,11 +1062,14 @@ impl DefinitionBuilder {
             let Some(new_method) = definition.methods.get("new").cloned() else {
                 return Ok(definition);
             };
-            if !new_method
-                .defs
-                .iter()
-                .all(|type_definition| type_definition.defined_in == class_name)
-            {
+            if !new_method.defs.iter().all(|type_definition| {
+                type_definition.defined_in == class_name
+                    && !(self
+                        .environment()
+                        .rbs_version
+                        .keeps_singleton_new_of_class()
+                        && type_definition.member.is_singleton())
+            }) {
                 return Ok(definition);
             }
             let alias_names: Vec<String> = definition
@@ -1104,7 +1136,8 @@ impl DefinitionBuilder {
                             type_parameters: Vec::new(),
                             ..(**method_type).clone()
                         };
-                        let mut renamed = without_parameters.substitute(&substitution);
+                        let mut renamed = without_parameters
+                            .substitute(&substitution, self.environment().rbs_version);
                         renamed.type_parameters = class_parameters
                             .iter()
                             .cloned()
@@ -1249,7 +1282,7 @@ impl DefinitionBuilder {
             if substitution.is_empty() {
                 method_type.clone()
             } else {
-                Arc::new(method_type.substitute(substitution))
+                Arc::new(method_type.substitute(substitution, self.environment().rbs_version))
             }
         };
         let singleton = definition.kind == DefinitionKind::Singleton;
@@ -1438,14 +1471,21 @@ fn attribute_instance_variable_name(attribute: &Attribute) -> Option<String> {
     }
 }
 
-fn validate_variable(variable: &DefinitionVariable) -> Result<(), RbsError> {
+fn validate_variable(
+    variable: &DefinitionVariable,
+    rbs_version: RbsVersion,
+) -> Result<(), RbsError> {
     if variable.parent_variable.is_none() {
         return Ok(());
     }
     let mut variables: Vec<&DefinitionVariable> = Vec::new();
     let mut current = Some(variable);
     while let Some(variable) = current {
-        if variable.source.kind != VariableSourceKind::Attribute {
+        let is_repeated = rbs_version.allows_instance_variable_of_module_included_twice()
+            && variables
+                .iter()
+                .any(|existing| existing.source.same_declaration(&variable.source));
+        if variable.source.kind != VariableSourceKind::Attribute && !is_repeated {
             variables.push(variable);
         }
         current = variable.parent_variable.as_deref();

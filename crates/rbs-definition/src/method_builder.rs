@@ -215,9 +215,10 @@ impl MethodBuilder {
                                         .overloads
                                         .iter()
                                         .map(|overload| Overload {
-                                            method_type: Arc::new(
-                                                overload.method_type.substitute(substitution),
-                                            ),
+                                            method_type: Arc::new(overload.method_type.substitute(
+                                                substitution,
+                                                self.environment.rbs_version,
+                                            )),
                                             annotations: overload.annotations.clone(),
                                         })
                                         .collect(),

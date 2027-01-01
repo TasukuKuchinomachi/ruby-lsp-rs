@@ -504,6 +504,10 @@ impl Environment {
         Ok(())
     }
 
+    pub fn is_resolved(&self, name: &TypeName) -> bool {
+        name.is_absolute() || !self.rbs_version.rejects_unresolved_type_names()
+    }
+
     pub fn is_type_name(&self, name: &TypeName) -> bool {
         match name.kind() {
             TypeNameKind::Class => self.is_module_name(name),
@@ -693,7 +697,7 @@ pub fn rename_type_parameters(
         .zip(new_names)
         .map(|(parameter, new_name)| TypeParameter {
             name: new_name.clone(),
-            ..parameter.substitute(&substitution)
+            ..parameter.substitute(&substitution, rbs_version)
         })
         .collect()
 }

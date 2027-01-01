@@ -300,7 +300,9 @@ impl AncestorBuilder {
             None => object_name(),
         };
         let normalized = self.environment.normalize_module_name(&super_name);
-        if !self.environment.is_module_name(&normalized) {
+        if !self.environment.is_resolved(&super_name)
+            || !self.environment.is_module_name(&normalized)
+        {
             return Err(RbsError::NoSuperclassFound {
                 type_name: super_name,
                 location: primary.location().cloned(),
@@ -401,7 +403,7 @@ impl AncestorBuilder {
                             }
                             TypeNameKind::Alias => false,
                         };
-                        if !found {
+                        if !found || !self.environment.is_resolved(&name) {
                             return Err(RbsError::NoSelfTypeFound {
                                 type_name: name,
                                 location,
