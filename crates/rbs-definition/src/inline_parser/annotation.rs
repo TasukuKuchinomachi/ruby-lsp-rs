@@ -234,6 +234,7 @@ impl CommentText<'_> {
             buffer: self.buffer,
             source: self.content,
             position: self.position,
+            singleton_self_types: &[],
         }
     }
 }

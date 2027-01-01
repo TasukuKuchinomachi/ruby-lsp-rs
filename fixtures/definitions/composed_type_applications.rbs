@@ -1,0 +1,33 @@
+module ComposedTypeApplicationFixture
+  module A[X]
+    def a: () -> X
+  end
+  module B[Y]
+    include A[Array[Y]]
+    def b: [Z < A[Y]] (Z) -> Y
+  end
+  module C[X, Y]
+    include B[Hash[X, Y]]
+    prepend A[Y]
+  end
+  class D[Y] < Object
+    include C[Y, String]
+  end
+  class E < D[Integer]
+    def initialize: [Y < E] (Y) -> void
+  end
+  class F[Y] < D[Array[Y]]
+    alias self.make self.new
+    def initialize: [Y < E] (Y) -> void
+  end
+  interface _I[X]
+    def i: () -> X
+  end
+  module G[X] : _I[Array[X]]
+    alias j i
+  end
+  class H[X]
+    include _I[X]
+    include G[Hash[X, X]]
+  end
+end

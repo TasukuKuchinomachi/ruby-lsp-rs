@@ -113,13 +113,19 @@ impl SignatureFile {
         }
     }
 
-    fn load(path: &Path, absolute_path: &Path, content: String) -> Result<SignatureFile, String> {
+    fn load(
+        path: &Path,
+        absolute_path: &Path,
+        content: String,
+        rbs_version: RbsVersion,
+    ) -> Result<SignatureFile, String> {
         let name = path.to_string_lossy().into_owned();
         if path.extension().is_some_and(|extension| extension == "rbs") {
-            let source = match parse_file_content(absolute_path, name, content.clone())? {
-                Parsed::Source(source) => Ok(source),
-                Parsed::Error(diagnostic) => Err(diagnostic),
-            };
+            let source =
+                match parse_file_content(absolute_path, name, content.clone(), rbs_version)? {
+                    Parsed::Source(source) => Ok(source),
+                    Parsed::Error(diagnostic) => Err(diagnostic),
+                };
             Ok(SignatureFile::Rbs { content, source })
         } else {
             let buffer = Buffer::new(name, content.clone());
@@ -162,9 +168,14 @@ enum Parsed {
     Error(Diagnostic),
 }
 
-fn parse_file_content(path: &Path, name: String, content: String) -> Result<Parsed, String> {
+fn parse_file_content(
+    path: &Path,
+    name: String,
+    content: String,
+    rbs_version: RbsVersion,
+) -> Result<Parsed, String> {
     let buffer = Buffer::new(name, content);
-    match parse_signature_buffer(&buffer) {
+    match parse_signature_buffer(&buffer, rbs_version) {
         Ok(signature) => Ok(Parsed::Source(Source {
             path: path.to_path_buf(),
             directives: signature.directives,
@@ -178,19 +189,20 @@ fn parse_file_content(path: &Path, name: String, content: String) -> Result<Pars
     }
 }
 
-fn parse_file(path: &Path, name: String) -> Result<Parsed, String> {
+fn parse_file(path: &Path, name: String, rbs_version: RbsVersion) -> Result<Parsed, String> {
     let content =
         fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))?;
-    parse_file_content(path, name, content)
+    parse_file_content(path, name, content, rbs_version)
 }
 
 fn library_sources(
     files: &[PathBuf],
     jobs: usize,
+    rbs_version: RbsVersion,
 ) -> Result<Result<Vec<Source>, Diagnostic>, String> {
     let mut sources = Vec::new();
     for parsed in map_in_parallel(files, jobs, |path| {
-        parse_file(path, path.to_string_lossy().into_owned())
+        parse_file(path, path.to_string_lossy().into_owned(), rbs_version)
     }) {
         match parsed? {
             Parsed::Source(source) => sources.push(source),
@@ -263,14 +275,16 @@ impl SignatureService {
     ) -> Result<SignatureService, String> {
         let library_files =
             environment_loader::library_files(rbs_gem, project, project.options(target))?;
-        let (library_sources, library_error) = match library_sources(&library_files, jobs)? {
-            Ok(sources) => (sources, None),
-            Err(diagnostic) => {
-                let core = library_sources(&rbs_gem.core_signature_files()?, jobs)?
-                    .map_err(|diagnostic| diagnostic.full_message())?;
-                (core, Some(diagnostic))
-            }
-        };
+        let (library_sources, library_error) =
+            match library_sources(&library_files, jobs, rbs_gem.version)? {
+                Ok(sources) => (sources, None),
+                Err(diagnostic) => {
+                    let core =
+                        library_sources(&rbs_gem.core_signature_files()?, jobs, rbs_gem.version)?
+                            .map_err(|diagnostic| diagnostic.full_message())?;
+                    (core, Some(diagnostic))
+                }
+            };
 
         let paths = signature_paths_for(project, target);
         let inline_paths = inline_source::signature_paths_for(project, target);
@@ -279,7 +293,7 @@ impl SignatureService {
             let absolute_path = project.absolute_path(path);
             let content = fs::read_to_string(&absolute_path)
                 .map_err(|error| format!("{}: {error}", absolute_path.display()))?;
-            SignatureFile::load(path, &absolute_path, content)
+            SignatureFile::load(path, &absolute_path, content, rbs_gem.version)
         });
         for (path, file) in paths.iter().zip(loaded) {
             files.insert(path.clone(), file?);
@@ -288,7 +302,7 @@ impl SignatureService {
             let absolute_path = project.absolute_path(path);
             let content = fs::read_to_string(&absolute_path)
                 .map_err(|error| format!("{}: {error}", absolute_path.display()))?;
-            SignatureFile::load(path, &absolute_path, content)
+            SignatureFile::load(path, &absolute_path, content, rbs_gem.version)
         });
         for (path, file) in inline_paths.iter().zip(loaded) {
             files.insert(path.clone(), file?);
@@ -329,7 +343,12 @@ impl SignatureService {
             let content = changes
                 .iter()
                 .fold(old_content, |text, change| change.apply_to(&text));
-            let file = SignatureFile::load(path, &project.absolute_path(path), content)?;
+            let file = SignatureFile::load(
+                path,
+                &project.absolute_path(path),
+                content,
+                self.library.rbs_version,
+            )?;
             self.files.insert(path.clone(), file);
         }
         self.rebuild()

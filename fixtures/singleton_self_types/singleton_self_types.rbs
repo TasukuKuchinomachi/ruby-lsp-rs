@@ -1,0 +1,44 @@
+module SingletonSelfFixture
+  class Model
+    @table: String
+    self.@connection: Integer
+    def self.find: (Integer) -> instance
+    def self.klass: () -> class
+    attr_reader self.name: String
+  end
+
+  class Generic[T]
+    def self.build: () -> instance
+    def value: () -> T
+    def me: () -> instance
+    def cls: () -> class
+  end
+
+  interface _Named
+    def full_name: () -> String
+  end
+
+  module ClassMethods : singleton(Model)
+    def find_or_raise: (Integer) -> Model
+    alias find2 find
+  end
+
+  module Mixed : _Named, singleton(Model), singleton ( Generic )
+    def other: () -> void
+    alias built build
+  end
+
+  module Two : Generic[String], _Named
+    def two: () -> instance
+    alias mine me
+  end
+
+  module Outer[T] : Generic[Array[T]]
+    include Two
+  end
+
+  class User < Model
+    extend ClassMethods
+    include Two
+  end
+end

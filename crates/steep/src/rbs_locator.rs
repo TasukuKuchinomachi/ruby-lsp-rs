@@ -492,12 +492,12 @@ fn find_in_declaration<'ast>(
     }
     if let Declaration::Module(module) = declaration {
         for self_type in &module.self_types {
-            if test_location(position, self_type.location.as_ref()) {
+            if test_location(position, self_type.location()) {
                 path.push(Component::ModuleSelf(self_type));
                 return Some(Some(super_key(
                     position,
-                    self_type.location.as_ref(),
-                    self_type.name_location.as_ref(),
+                    self_type.location(),
+                    self_type.name_location(),
                 )));
             }
         }

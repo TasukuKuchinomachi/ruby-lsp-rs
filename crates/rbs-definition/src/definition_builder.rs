@@ -309,16 +309,21 @@ impl DefinitionBuilder {
         name: &TypeName,
         location: Option<&Location>,
     ) -> Result<(), RbsError> {
-        let name = name.absolute();
+        let absolute_name = name.absolute();
         let normalized = self
             .environment()
-            .normalize_type_name(&name)
-            .unwrap_or_else(|| name.clone());
+            .normalize_type_name(&absolute_name)
+            .unwrap_or_else(|| absolute_name.clone());
+        let rbs_version = self.environment().rbs_version;
         if self.environment().is_type_name(&normalized) {
             return Ok(());
         }
         Err(RbsError::NoTypeFound {
-            type_name: name,
+            type_name: if rbs_version.reports_unknown_type_names_as_written() {
+                name.clone()
+            } else {
+                absolute_name
+            },
             location: location.cloned(),
         })
     }
@@ -374,6 +379,58 @@ impl DefinitionBuilder {
         Ok(application(parameters, args).unwrap_or_default())
     }
 
+    fn instance_and_class_substitution(&self, name: &TypeName) -> Substitution {
+        let environment = self.environment();
+        if !environment
+            .rbs_version
+            .substitutes_instance_and_class_of_self_types()
+        {
+            return Substitution::default();
+        }
+        let args = environment
+            .class_declarations
+            .get(name)
+            .map(|entry| entry.type_parameters().iter().map(|_| Type::Any).collect())
+            .unwrap_or_default();
+        Substitution {
+            instance_type: Some(Type::ClassInstance {
+                name: name.clone(),
+                args,
+                location: TypeLocation::default(),
+            }),
+            class_type: Some(Type::ClassSingleton {
+                name: name.clone(),
+                args: Vec::new(),
+                location: TypeLocation::default(),
+            }),
+            ..Substitution::default()
+        }
+    }
+
+    fn self_type_definition(
+        &self,
+        self_type: &Ancestor,
+    ) -> Result<(Arc<Definition>, Substitution), RbsError> {
+        match self_type {
+            Ancestor::Singleton { name } => Ok((
+                self.build_singleton(name)?,
+                self.instance_and_class_substitution(name),
+            )),
+            Ancestor::Instance { name, args, .. } => {
+                self.validate_types_presence(args)?;
+                let application = self.type_application(name, args)?;
+                if name.kind() == TypeNameKind::Interface {
+                    return Ok((self.build_interface(name)?, application));
+                }
+                let substitution = application.compose(
+                    &self.instance_and_class_substitution(name),
+                    self.environment().rbs_version,
+                );
+                Ok((self.build_instance(name)?, substitution))
+            }
+        }
+    }
+
     fn interface_methods(
         &self,
         interfaces: Vec<Ancestor>,
@@ -413,6 +470,14 @@ impl DefinitionBuilder {
         super_class_location: Option<&Location>,
     ) -> Result<(), RbsError> {
         let type_params = &definition.type_parameters;
+        if type_params.is_empty()
+            && self
+                .environment()
+                .rbs_version
+                .skips_variance_without_type_parameters()
+        {
+            return Ok(());
+        }
         let calculator = VarianceCalculator::new(self.environment());
         let parameter_names: Vec<String> = type_params
             .iter()
@@ -578,16 +643,9 @@ impl DefinitionBuilder {
 
         let mut self_type_methods: IndexMap<String, Arc<Method>> = IndexMap::default();
         for self_type in one_ancestors.self_types.iter().flatten() {
-            let Ancestor::Instance { name, args, .. } = self_type else {
-                continue;
-            };
-            self.validate_types_presence(args)?;
-            let self_type_definition = if name.kind() == TypeNameKind::Interface {
-                self.build_interface(name)?
-            } else {
-                self.build_instance(name)?
-            };
-            let self_type_substitution = substitution.compose(&self.type_application(name, args)?);
+            let (self_type_definition, own_substitution) = self.self_type_definition(self_type)?;
+            let self_type_substitution =
+                substitution.compose(&own_substitution, self.environment().rbs_version);
             for (method_name, method) in &self_type_definition.methods {
                 self_type_methods.insert(
                     method_name.clone(),
@@ -599,7 +657,10 @@ impl DefinitionBuilder {
         for module in one_ancestors.included_modules.iter().flatten() {
             if let Ancestor::Instance { name, args, .. } = module {
                 self.validate_types_presence(args)?;
-                let module_substitution = substitution.compose(&self.type_application(name, args)?);
+                let module_substitution = substitution.compose(
+                    &self.type_application(name, args)?,
+                    self.environment().rbs_version,
+                );
                 self.define_instance(
                     definition,
                     name,
@@ -628,7 +689,10 @@ impl DefinitionBuilder {
         for module in one_ancestors.prepended_modules.iter().flatten() {
             if let Ancestor::Instance { name, args, .. } = module {
                 self.validate_types_presence(args)?;
-                let module_substitution = substitution.compose(&self.type_application(name, args)?);
+                let module_substitution = substitution.compose(
+                    &self.type_application(name, args)?,
+                    self.environment().rbs_version,
+                );
                 self.define_instance(
                     definition,
                     name,
@@ -642,7 +706,7 @@ impl DefinitionBuilder {
         for declaration in entry.declarations() {
             let declaration_substitution =
                 match entry.align_parameters(declaration, self.environment().rbs_version) {
-                    Some(align) => substitution.compose(&align),
+                    Some(align) => substitution.compose(&align, self.environment().rbs_version),
                     None => substitution.clone(),
                 };
             for member in declaration.members() {
@@ -769,22 +833,76 @@ impl DefinitionBuilder {
                     }
                 }
                 ClassOrModule::Module => {
-                    for self_type in one_ancestors.self_types.iter().flatten() {
-                        if let Ancestor::Instance { name, args, .. } = self_type {
-                            self.validate_types_presence(args)?;
-                            let substitution = self.type_application(name, args)?;
-                            if name.kind() == TypeNameKind::Interface {
-                                self.define_interface(&mut definition, name, &substitution)?;
-                            } else {
-                                self.define_instance(&mut definition, name, &substitution, true)?;
-                            }
-                        }
-                    }
+                    self.define_self_types(
+                        &mut definition,
+                        one_ancestors.self_types.as_deref().unwrap_or_default(),
+                    )?;
                 }
             }
             self.define_instance(&mut definition, &type_name, &Substitution::default(), true)?;
             Ok(definition)
         })
+    }
+
+    fn define_self_types(
+        &self,
+        definition: &mut Definition,
+        self_types: &[Ancestor],
+    ) -> Result<(), RbsError> {
+        let singleton_definitions: Vec<Arc<Definition>> = self_types
+            .iter()
+            .filter_map(|self_type| match self_type {
+                Ancestor::Singleton { name } => Some(name),
+                Ancestor::Instance { .. } => None,
+            })
+            .map(|name| {
+                Ok(Arc::new(
+                    self.build_singleton(name)?
+                        .substitute(&self.instance_and_class_substitution(name)),
+                ))
+            })
+            .collect::<Result<_, RbsError>>()?;
+        for singleton_definition in &singleton_definitions {
+            definition
+                .methods
+                .extend(singleton_definition.methods.clone());
+        }
+        let is_default = matches!(
+            self_types,
+            [Ancestor::Instance {
+                source: AncestorSource::Nothing,
+                ..
+            }]
+        );
+        let mut singleton_definitions = singleton_definitions.into_iter();
+        for self_type in self_types {
+            match self_type {
+                Ancestor::Singleton { .. } => {
+                    let singleton_definition = singleton_definitions
+                        .next()
+                        .expect("every singleton self type has a definition");
+                    definition
+                        .instance_variables
+                        .extend(singleton_definition.instance_variables.clone());
+                }
+                Ancestor::Instance { name, args, .. } => {
+                    self.validate_types_presence(args)?;
+                    let application = self.type_application(name, args)?;
+                    if name.kind() == TypeNameKind::Interface {
+                        self.define_interface(definition, name, &application)?;
+                    } else if is_default {
+                        self.define_instance(definition, name, &application, true)?;
+                    } else {
+                        let substitution = application.compose(
+                            &self.instance_and_class_substitution(name),
+                            self.environment().rbs_version,
+                        );
+                        self.define_instance(definition, name, &substitution, true)?;
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 
     fn build_singleton0(&self, type_name: &TypeName) -> Result<Arc<Definition>, RbsError> {
@@ -1062,7 +1180,9 @@ impl DefinitionBuilder {
                         .declaration
                         .type_parameters;
                     match application(parameters, args) {
-                        Some(application) => substitution.compose(&application),
+                        Some(application) => {
+                            substitution.compose(&application, self.environment().rbs_version)
+                        }
                         None => substitution.clone(),
                     }
                 }
