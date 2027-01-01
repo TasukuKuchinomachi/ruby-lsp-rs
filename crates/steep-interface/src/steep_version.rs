@@ -7,6 +7,8 @@ pub enum SteepVersion {
     Version2_0_0,
     #[default]
     Version2_1_0,
+    Version2_2_0,
+    Version2_2_1,
 }
 
 impl SteepVersion {
@@ -22,6 +24,8 @@ impl SteepVersion {
         match self {
             SteepVersion::Version2_0_0 => "2.0.0",
             SteepVersion::Version2_1_0 => "2.1.0",
+            SteepVersion::Version2_2_0 => "2.2.0",
+            SteepVersion::Version2_2_1 => "2.2.1",
         }
     }
 
@@ -29,6 +33,7 @@ impl SteepVersion {
         match self {
             SteepVersion::Version2_0_0 => RbsVersion::Version4_1,
             SteepVersion::Version2_1_0 => RbsVersion::Version4_2,
+            SteepVersion::Version2_2_0 | SteepVersion::Version2_2_1 => RbsVersion::Version4_3,
         }
     }
 
@@ -78,6 +83,22 @@ impl SteepVersion {
 
     pub fn compares_literals_by_subtyping(self) -> bool {
         self >= SteepVersion::Version2_1_0
+    }
+
+    pub fn shares_shapes_between_contexts(self) -> bool {
+        self >= SteepVersion::Version2_2_0
+    }
+
+    pub fn shares_subtyping_results_between_contexts(self) -> bool {
+        self >= SteepVersion::Version2_2_0
+    }
+
+    pub fn caches_subtyping_success_without_trace(self) -> bool {
+        self >= SteepVersion::Version2_2_0
+    }
+
+    pub fn finds_literals_in_unions_by_equality(self) -> bool {
+        self >= SteepVersion::Version2_2_0
     }
 
     pub fn supported_names() -> String {

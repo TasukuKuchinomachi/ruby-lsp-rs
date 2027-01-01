@@ -602,7 +602,7 @@ pub fn check_project(
             let text = fs::read_to_string(project.absolute_path(path))
                 .map_err(|error| format!("{}: {error}", path.display()))?;
             match &worker.checker {
-                Some(checker) => checker.builder.restart_fresh_variable_count(),
+                Some(checker) => checker.builder.forget_checked_file(),
                 None => reset_fresh_variable_count(),
             }
             Ok(

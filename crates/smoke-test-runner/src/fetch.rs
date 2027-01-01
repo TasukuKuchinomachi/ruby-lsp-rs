@@ -12,6 +12,8 @@ fn tag_commit(steep_version: SteepVersion) -> &'static str {
     match steep_version {
         SteepVersion::Version2_0_0 => "652568f78160da8cffefc6f62ac1dd6fca3d36a7",
         SteepVersion::Version2_1_0 => "3b75b367c9ad3d07f8f053c0c1f28e4bab560f5d",
+        SteepVersion::Version2_2_0 => "5a1089bae963e7582868be6bb87b7101d45b2bbf",
+        SteepVersion::Version2_2_1 => "6a2bb5d14abff3836105a9f7c5af47dc00c525c1",
     }
 }
 

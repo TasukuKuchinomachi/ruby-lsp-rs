@@ -1,0 +1,49 @@
+type integer_or_string = Integer | String
+
+class Value
+  def value: () -> (Integer | String)
+end
+
+interface _SymbolValue
+  def value: () -> Symbol
+end
+
+class Receiver
+  def symbol_value: (_SymbolValue) -> void
+end
+
+class A
+  def s: (Symbol) -> void
+  def direct: (Integer | String) -> void
+  def through_alias: (integer_or_string) -> void
+  def through_interface: (Value) -> void
+  def bounded: [T < Integer | String] (T) -> void
+  def unknown: (Integer | String) -> void
+  def unknown_of_array: (Array[Integer | String]) -> void
+end
+
+class B
+  def s: (Symbol) -> void
+  def direct: (String | Integer) -> void
+  def through_alias: (integer_or_string) -> void
+  def through_interface: (Value) -> void
+  def bounded: [T < String | Integer] (T) -> void
+  def unknown: (String | Integer) -> void
+  def unknown_of_array: (Array[String | Integer]) -> void
+end
+
+class C
+  def s: (Symbol) -> void
+  def direct: (String | Integer) -> void
+  def through_alias: (integer_or_string) -> void
+  def through_interface: (Value) -> void
+  def bounded: [T < String | Integer] (T) -> void
+  def unknown: (String | Integer) -> void
+  def unknown_of_array: (Array[String | Integer]) -> void
+end
+
+class Shared
+  def s: (Symbol) -> void
+  def bounded_first: [T < Integer | String] (T) -> void
+  def bounded_second: [T < String | Integer] (T) -> void
+end

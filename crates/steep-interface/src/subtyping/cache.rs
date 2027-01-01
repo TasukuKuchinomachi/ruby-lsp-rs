@@ -18,22 +18,34 @@ pub struct CacheKey {
 
 #[derive(Default)]
 pub struct Cache {
-    subtypes: RefCell<HashMap<CacheKey, Rc<SubtypingResult>>>,
+    results: RefCell<HashMap<CacheKey, Rc<SubtypingResult>>>,
+    results_of_checked_file: RefCell<HashMap<CacheKey, Rc<SubtypingResult>>>,
 }
 
 impl Cache {
     pub fn get(&self, key: &CacheKey) -> Option<Rc<SubtypingResult>> {
-        self.subtypes.borrow().get(key).cloned()
+        self.results
+            .borrow()
+            .get(key)
+            .or(self.results_of_checked_file.borrow().get(key))
+            .cloned()
     }
 
+    // Why not share the failures between files: their traces have the unions in the order of the
+    // file that was checked first, and the messages of diagnostics would depend on the files that
+    // the thread has checked before.
     pub fn insert(&self, key: CacheKey, result: Rc<SubtypingResult>) {
-        self.subtypes.borrow_mut().insert(key, result);
+        let (results, other_results) = if !result.is_success() || key.mentions_fresh_variable() {
+            (&self.results_of_checked_file, &self.results)
+        } else {
+            (&self.results, &self.results_of_checked_file)
+        };
+        other_results.borrow_mut().remove(&key);
+        results.borrow_mut().insert(key, result);
     }
 
-    pub fn forget_fresh_variables(&self) {
-        self.subtypes
-            .borrow_mut()
-            .retain(|key, _| !key.mentions_fresh_variable());
+    pub fn forget_checked_file(&self) {
+        self.results_of_checked_file.borrow_mut().clear();
     }
 }
 

@@ -66,11 +66,11 @@ compare() {
   ruby_version_argument=
   rust_version_argument=
   case $kind in
-    steep_*) ruby_version_argument=--steep-version=$steep_version ;;
+    steep_*)
+      ruby_version_argument=--steep-version=$steep_version
+      rust_version_argument=--steep-version=$steep_version
+      ;;
   esac
-  if [ "$kind" = steep_shapes ]; then
-    rust_version_argument=--steep-version=$steep_version
-  fi
   $ruby_command "$repository/tools/dump_$kind.rb" --rbs-version="$rbs_version" $ruby_version_argument "$@" > "$output/expected.txt"
   cargo run --quiet --release --manifest-path "$repository/Cargo.toml" -p "$(package_of "$kind")" --bin "dump_$kind" -- $rust_version_argument "$rbs_gem" "$@" > "$output/actual.txt"
   report "$label"
