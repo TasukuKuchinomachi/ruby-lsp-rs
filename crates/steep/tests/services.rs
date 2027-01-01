@@ -11,7 +11,7 @@ use steep::{
     services::{
         completion_provider::{CompletionItem, ruby::Ruby},
         content_change::{ContentChange, Position},
-        goto_service::{GotoLocation, GotoService, QueryName, parse_name},
+        goto_service::{GotoLocation, QueryName, goto_of, parse_name},
         hover_provider::{HoverContent, content_for},
         signature_help_provider::SignatureHelpProvider,
         type_check_service::TypeCheckService,
@@ -25,6 +25,10 @@ fn tests_directory() -> PathBuf {
 }
 
 fn load_service() -> TypeCheckService {
+    load_service_of(SteepVersion::default())
+}
+
+fn load_service_of(steep_version: SteepVersion) -> TypeCheckService {
     let base_directory = tests_directory().join("project");
     let steepfile =
         fs::read_to_string(base_directory.join("Steepfile")).expect("the Steepfile is readable");
@@ -34,7 +38,7 @@ fn load_service() -> TypeCheckService {
     let mut service = TypeCheckService::load(
         project,
         &rbs_gem,
-        SteepVersion::default(),
+        steep_version,
         EnabledChecks::default(),
         1,
     )
@@ -239,7 +243,7 @@ fn goes_to_the_definitions_of_a_method_in_rbs_and_ruby() {
     }
     let path = Path::new("lib/main.rb");
     let position = position_of(&service, "lib/main.rb", "greet(");
-    let goto = GotoService::new(&service);
+    let goto = goto_of(&service);
 
     let definitions = goto
         .definition(path, position)
@@ -260,31 +264,59 @@ fn goes_to_the_definitions_of_a_method_in_rbs_and_ruby() {
 
 #[test]
 fn goes_to_the_definitions_of_a_queried_name() {
-    let mut service = load_service();
-    for path in service.project_paths() {
-        service
-            .typecheck_source(&path)
-            .expect("the file is checked");
+    for steep_version in SteepVersion::ALL {
+        let mut service = load_service_of(steep_version);
+        for path in service.project_paths() {
+            service
+                .typecheck_source(&path)
+                .expect("the file is checked");
+        }
+        let goto = goto_of(&service);
+        let files_defining = |name: &str| -> Vec<String> {
+            let name = parse_name(name).expect("the name parses");
+            let mut files: Vec<String> = goto
+                .query_definition(&name)
+                .expect("the query succeeds")
+                .iter()
+                .map(|location| match location {
+                    GotoLocation::Rbs(location) => location.name().to_string(),
+                    GotoLocation::Ruby { path, .. } => path.display().to_string(),
+                })
+                .collect();
+            files.sort();
+            files
+        };
+
+        for name in ["Greeter#greet", "Greeter"] {
+            assert_eq!(
+                files_defining(name),
+                ["lib/greeter.rb", "sig/greeter.rbs"],
+                "{name} with Steep {steep_version}"
+            );
+        }
+        for name in ["_Named", "greeting"] {
+            assert_eq!(
+                files_defining(name),
+                ["sig/names.rbs"],
+                "{name} with Steep {steep_version}"
+            );
+        }
     }
-    let goto = GotoService::new(&service);
+}
 
-    let name = parse_name("Greeter#greet").expect("the name parses");
-    let locations = goto.query_definition(&name).expect("the query succeeds");
-
+#[test]
+fn parses_the_name_of_a_query() {
+    let greeter = rbs_definition::ast::TypeName::parse("::Greeter");
     assert_eq!(
-        name,
-        QueryName::Method(MethodName::instance(
-            rbs_definition::ast::TypeName::parse("::Greeter"),
+        parse_name("Greeter#greet"),
+        Some(QueryName::Method(MethodName::instance(
+            greeter.clone(),
             "greet"
-        ))
+        )))
     );
-    assert_eq!(locations.len(), 2, "{locations:?}");
     assert_eq!(
         parse_name("Greeter.new"),
-        Some(QueryName::Method(MethodName::singleton(
-            rbs_definition::ast::TypeName::parse("::Greeter"),
-            "new"
-        )))
+        Some(QueryName::Method(MethodName::singleton(greeter, "new")))
     );
     assert_eq!(parse_name(""), None);
 }

@@ -719,6 +719,7 @@ struct CachedChecker {
 
 pub struct TypeCheckService {
     pub project: Project,
+    pub steep_version: SteepVersion,
     pub enabled_checks: EnabledChecks,
     pub signature_services: IndexMap<String, SignatureService>,
     pub source_files: IndexMap<PathBuf, SourceFile>,
@@ -748,6 +749,7 @@ impl TypeCheckService {
         }
         Ok(TypeCheckService {
             project,
+            steep_version,
             enabled_checks,
             signature_services,
             source_files: IndexMap::default(),

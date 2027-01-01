@@ -524,6 +524,20 @@ pub enum Declaration {
     ClassAlias(Arc<AliasDeclaration>),
 }
 
+impl Declaration {
+    pub fn name_location(&self) -> Option<&Location> {
+        match self {
+            Declaration::Class(class) => class.name_location.as_ref(),
+            Declaration::Module(module) => module.name_location.as_ref(),
+            Declaration::Interface(interface) => interface.name_location.as_ref(),
+            Declaration::TypeAlias(alias) => alias.name_location.as_ref(),
+            Declaration::Constant(constant) => constant.name_location.as_ref(),
+            Declaration::Global(global) => global.name_location.as_ref(),
+            Declaration::ClassAlias(alias) => alias.new_name_location.as_ref(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UseClause {
     Single {
