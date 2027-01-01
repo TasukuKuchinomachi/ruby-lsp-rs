@@ -68,8 +68,7 @@ impl TypeAssertion {
         match self.rbs_type(context, checker) {
             Ok(Some(type_)) => {
                 let validator = Validator::new(&checker.builder);
-                validator
-                    .rescue_validation_errors(|validator| validator.validate_type(&type_.type_));
+                validator.rescue_validation_errors(|| validator.validate_type(&type_.type_));
                 if validator.has_error() {
                     AssertedType::Errors(validator.into_errors())
                 } else {

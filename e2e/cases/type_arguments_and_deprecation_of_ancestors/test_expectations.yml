@@ -1,0 +1,85 @@
+---
+- file: a.rbs
+  diagnostics:
+  - range:
+      start:
+        line: 4
+        character: 26
+      end:
+        line: 4
+        character: 43
+    severity: ERROR
+    message: |-
+      Type application of `::NumberBox` doesn't satisfy the constraints: ::String <: ::Numeric
+        ::String <: ::Numeric
+          ::Object <: ::Numeric
+    code: RBS::UnsatisfiableTypeApplication
+  - range:
+      start:
+        line: 11
+        character: 2
+      end:
+        line: 11
+        character: 29
+    severity: ERROR
+    message: |-
+      Type application of `::NumberMixin` doesn't satisfy the constraints: ::String <: ::Numeric
+        ::String <: ::Numeric
+          ::Object <: ::Numeric
+    code: RBS::UnsatisfiableTypeApplication
+  - range:
+      start:
+        line: 15
+        character: 2
+      end:
+        line: 15
+        character: 28
+    severity: ERROR
+    message: |-
+      Type application of `::NumberMixin` doesn't satisfy the constraints: ::String <: ::Numeric
+        ::String <: ::Numeric
+          ::Object <: ::Numeric
+    code: RBS::UnsatisfiableTypeApplication
+  - range:
+      start:
+        line: 22
+        character: 2
+      end:
+        line: 22
+        character: 28
+    severity: ERROR
+    message: |-
+      Type application of `::_NumberBox` doesn't satisfy the constraints: ::String <: ::Numeric
+        ::String <: ::Numeric
+          ::Object <: ::Numeric
+    code: RBS::UnsatisfiableTypeApplication
+  - range:
+      start:
+        line: 28
+        character: 6
+      end:
+        line: 28
+        character: 9
+    severity: WARNING
+    message: Type `::Old` is deprecated
+    code: RBS::DeprecatedTypeName
+  - range:
+      start:
+        line: 32
+        character: 20
+      end:
+        line: 32
+        character: 23
+    severity: WARNING
+    message: Type `::Old` is deprecated
+    code: RBS::DeprecatedTypeName
+  - range:
+      start:
+        line: 39
+        character: 2
+      end:
+        line: 39
+        character: 18
+    severity: WARNING
+    message: Type `::OldMixin` is deprecated
+    code: RBS::DeprecatedTypeName

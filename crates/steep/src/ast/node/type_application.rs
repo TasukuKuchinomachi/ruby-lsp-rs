@@ -71,8 +71,7 @@ impl TypeApplication {
         for rbs_type in rbs_types {
             let rbs_type = resolve_type_names(rbs_type, context, checker);
             let validator = Validator::new(&checker.builder);
-            validator
-                .rescue_validation_errors(|validator| validator.validate_type(&rbs_type.type_));
+            validator.rescue_validation_errors(|| validator.validate_type(&rbs_type.type_));
             if validator.has_error() {
                 return AppliedTypes::Errors(validator.into_errors());
             }
