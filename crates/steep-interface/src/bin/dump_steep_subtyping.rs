@@ -4,6 +4,7 @@ use std::{env, fmt::Write, path::PathBuf, process::ExitCode, sync::Arc};
 use rbs_definition::{ast::TypeName, environment::Environment, loader::load};
 use steep_interface::{
     builder::Builder,
+    steep_version::SteepVersion,
     subtyping::{
         check::Check, constraints::Constraints, relation::Relation, result::SubtypingResult,
         variable_variance::VariableVariance,
@@ -109,7 +110,7 @@ fn dump_relation(
 }
 
 fn dump_all(environment: &Arc<Environment>) -> Result<String, RbsError> {
-    let builder = Builder::new(environment.clone());
+    let builder = Builder::new(environment.clone(), SteepVersion::default());
     let checker = Check::new(&builder);
     let mut output = String::new();
 

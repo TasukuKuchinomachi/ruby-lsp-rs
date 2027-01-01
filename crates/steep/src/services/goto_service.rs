@@ -533,12 +533,14 @@ impl<'service> GotoService<'service> {
                         }
                     }
                     "send" if test_ast_location(node.location.selector, position)? => {
-                        let block_types: &[&str] =
-                            if self.steep_version() >= SteepVersion::Version2_1_0 {
-                                &["block", "numblock", "itblock"]
-                            } else {
-                                &["block"]
-                            };
+                        let block_types: &[&str] = if self
+                            .steep_version()
+                            .goes_to_method_from_call_with_numbered_block()
+                        {
+                            &["block", "numblock", "itblock"]
+                        } else {
+                            &["block"]
+                        };
                         let call_node = match result.parents.first() {
                             Some(parent)
                                 if block_types.contains(&parent.type_)
@@ -637,7 +639,10 @@ impl<'service> GotoService<'service> {
         if self.service.project.target_for_source_path(path).is_some() {
             return Ok(true);
         }
-        if self.steep_version() >= SteepVersion::Version2_1_0 {
+        if self
+            .steep_version()
+            .skips_inline_sources_in_ruby_definitions()
+        {
             Ok(false)
         } else {
             Err(runtime_error("RuntimeError"))

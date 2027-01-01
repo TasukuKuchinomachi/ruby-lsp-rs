@@ -4,7 +4,6 @@ use rbs_definition::{
     ast::{MemberKind, MethodKind},
     definition_builder::{DefinitionMember, TypeDefinition},
 };
-use steep_interface::steep_version::SteepVersion;
 use steep_interface::{
     builder::{Entry, Overload},
     method_type::MethodType,
@@ -1049,9 +1048,10 @@ impl<'checker> TypeConstruction<'checker> {
                     }
                 } else if arg.is_compatible() {
                     if let Some(block_pass) = &arg.node {
-                        let hint = match self.steep_version() {
-                            SteepVersion::Version2_0_0 => arg.node_type(),
-                            SteepVersion::Version2_1_0 => arg.proc_type(),
+                        let hint = if self.steep_version().hints_block_arguments_with_procs() {
+                            arg.proc_type()
+                        } else {
+                            arg.node_type()
                         };
                         let pair = constr.synthesize(block_pass, hint.as_ref(), false);
                         constr = pair.constr.clone();
