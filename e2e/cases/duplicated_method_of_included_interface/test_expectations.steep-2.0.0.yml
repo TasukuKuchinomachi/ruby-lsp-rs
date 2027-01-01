@@ -1,0 +1,13 @@
+---
+- file: b.rbs
+  diagnostics:
+  - range:
+      start:
+        line: 8
+        character: 2
+      end:
+        line: 8
+        character: 19
+    severity: ERROR
+    message: Non-overloading method definition of `a` in `::Twice` cannot be duplicated
+    code: RBS::DuplicatedMethodDefinition

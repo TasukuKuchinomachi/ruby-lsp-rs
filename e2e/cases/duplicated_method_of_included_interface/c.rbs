@@ -1,0 +1,3 @@
+class Twice
+  def a: () -> Integer
+end

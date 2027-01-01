@@ -66,3 +66,35 @@
     severity: ERROR
     message: Non-overloading method definition of `name` in `::Baz` cannot be duplicated
     code: RBS::DuplicatedMethodDefinition
+- file: sig/project.rbs
+  diagnostics:
+  - range:
+      start:
+        line: 2
+        character: 2
+      end:
+        line: 2
+        character: 23
+    severity: ERROR
+    message: Non-overloading method definition of `bar` in `::Foo` cannot be duplicated
+    code: RBS::DuplicatedMethodDefinition
+  - range:
+      start:
+        line: 7
+        character: 2
+      end:
+        line: 7
+        character: 21
+    severity: ERROR
+    message: Non-overloading method definition of `baz` in `::Mixin` cannot be duplicated
+    code: RBS::DuplicatedMethodDefinition
+  - range:
+      start:
+        line: 15
+        character: 2
+      end:
+        line: 15
+        character: 24
+    severity: ERROR
+    message: Non-overloading method definition of `name` in `::Baz` cannot be duplicated
+    code: RBS::DuplicatedMethodDefinition

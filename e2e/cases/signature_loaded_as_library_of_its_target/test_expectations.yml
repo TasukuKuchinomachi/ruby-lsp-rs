@@ -1,0 +1,13 @@
+---
+- file: app.rbs
+  diagnostics:
+  - range:
+      start:
+        line: 2
+        character: 17
+      end:
+        line: 2
+        character: 20
+    severity: ERROR
+    message: Cannot find type `Foo`
+    code: RBS::UnknownTypeName

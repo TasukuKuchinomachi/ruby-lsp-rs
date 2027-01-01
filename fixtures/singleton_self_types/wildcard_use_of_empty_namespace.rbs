@@ -1,0 +1,6 @@
+use SingletonSelfFixture::Empty::*
+
+module SingletonSelfFixture
+  module Empty
+  end
+end

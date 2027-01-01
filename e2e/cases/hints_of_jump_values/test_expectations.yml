@@ -1,0 +1,65 @@
+---
+- file: a.rb
+  diagnostics:
+  - range:
+      start:
+        line: 14
+        character: 49
+      end:
+        line: 14
+        character: 63
+    severity: ERROR
+    message: Type `(::Array[::Integer] | ::Integer)` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 16
+        character: 15
+      end:
+        line: 16
+        character: 49
+    severity: ERROR
+    message: |-
+      Cannot allow block body have type `::Integer` because declared as type `::String`
+        ::Integer <: ::String
+          ::Numeric <: ::String
+            ::Object <: ::String
+              ::BasicObject <: ::String
+    code: Ruby::BlockBodyTypeMismatch
+  - range:
+      start:
+        line: 16
+        character: 50
+      end:
+        line: 16
+        character: 64
+    severity: ERROR
+    message: Type `(::Integer | ::Symbol)` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 20
+        character: 2
+      end:
+        line: 20
+        character: 7
+    severity: ERROR
+    message: |-
+      Cannot break with a value of type `nil` because type `bot` is assumed
+        nil <: bot
+    code: Ruby::BreakTypeMismatch
+  - range:
+      start:
+        line: 24
+        character: 36
+      end:
+        line: 24
+        character: 47
+    severity: ERROR
+    message: |-
+      Cannot allow block body have type `::String` because declared as type `(::Integer | nil)`
+        ::String <: (::Integer | nil)
+          ::String <: ::Integer
+            ::Object <: ::Integer
+              ::BasicObject <: ::Integer
+    code: Ruby::BlockBodyTypeMismatch

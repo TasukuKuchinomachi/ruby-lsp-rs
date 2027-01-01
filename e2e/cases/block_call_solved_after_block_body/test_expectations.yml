@@ -1,0 +1,174 @@
+---
+- file: a.rb
+  diagnostics:
+  - range:
+      start:
+        line: 1
+        character: 6
+      end:
+        line: 1
+        character: 11
+    severity: ERROR
+    message: Cannot find implementation of method `::Timer#bounded`
+    code: Ruby::MethodDefinitionMissing
+  - range:
+      start:
+        line: 1
+        character: 6
+      end:
+        line: 1
+        character: 11
+    severity: ERROR
+    message: Cannot find implementation of method `::Timer#measure`
+    code: Ruby::MethodDefinitionMissing
+  - range:
+      start:
+        line: 1
+        character: 6
+      end:
+        line: 1
+        character: 11
+    severity: ERROR
+    message: Cannot find implementation of method `::Timer#pair`
+    code: Ruby::MethodDefinitionMissing
+  - range:
+      start:
+        line: 1
+        character: 6
+      end:
+        line: 1
+        character: 11
+    severity: ERROR
+    message: Cannot find implementation of method `::Timer#wrap`
+    code: Ruby::MethodDefinitionMissing
+  - range:
+      start:
+        line: 14
+        character: 2
+      end:
+        line: 14
+        character: 16
+    severity: ERROR
+    message: Type `::Integer` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 15
+        character: 2
+      end:
+        line: 15
+        character: 16
+    severity: ERROR
+    message: Type `::String` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 19
+        character: 0
+      end:
+        line: 19
+        character: 26
+    severity: ERROR
+    message: |-
+      Cannot assign a value of type `::Array[::Integer]` to a variable of type `::Array[::String]`
+        ::Array[::Integer] <: ::Array[::String]
+          ::Integer <: ::String
+            ::Numeric <: ::String
+              ::Object <: ::String
+                ::BasicObject <: ::String
+    code: Ruby::IncompatibleAssignment
+  - range:
+      start:
+        line: 23
+        character: 9
+      end:
+        line: 23
+        character: 23
+    severity: ERROR
+    message: Type `(::Integer | nil)` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 26
+        character: 0
+      end:
+        line: 26
+        character: 28
+    severity: ERROR
+    message: |-
+      Cannot assign a value of type `::Integer` to a variable of type `::Symbol`
+        ::Integer <: ::Symbol
+          ::Numeric <: ::Symbol
+            ::Object <: ::Symbol
+              ::BasicObject <: ::Symbol
+    code: Ruby::IncompatibleAssignment
+  - range:
+      start:
+        line: 27
+        character: 9
+      end:
+        line: 27
+        character: 36
+    severity: ERROR
+    message: |-
+      Unsatisfiable constraint `::Integer <: T(8) <: ::Symbol` is generated through (T(8)) { (T(8)) -> T(8) } -> T(8)
+        ::Integer <: ::Symbol
+          ::Numeric <: ::Symbol
+            ::Object <: ::Symbol
+              ::BasicObject <: ::Symbol
+    code: Ruby::UnsatisfiableConstraint
+  - range:
+      start:
+        line: 27
+        character: 9
+      end:
+        line: 27
+        character: 36
+    severity: ERROR
+    message: |-
+      Unsatisfiable constraint `::Integer <: T(8) <: ::Symbol` is generated through (T(8)) { (T(8)) -> T(8) } -> T(8)
+        ::Integer <: ::Symbol
+          ::Numeric <: ::Symbol
+            ::Object <: ::Symbol
+              ::BasicObject <: ::Symbol
+    code: Ruby::UnsatisfiableConstraint
+  - range:
+      start:
+        line: 29
+        character: 21
+      end:
+        line: 29
+        character: 23
+    severity: ERROR
+    message: Empty hash doesn't have type annotation
+    code: Ruby::UnannotatedEmptyCollection
+  - range:
+      start:
+        line: 29
+        character: 26
+      end:
+        line: 29
+        character: 40
+    severity: ERROR
+    message: Type `::Hash[untyped, untyped]` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 30
+        character: 18
+      end:
+        line: 30
+        character: 32
+    severity: ERROR
+    message: Type `::Array[::Array[untyped]]` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 31
+        character: 54
+      end:
+        line: 31
+        character: 68
+    severity: ERROR
+    message: Type `(::Integer | ::String)` does not have method `no_such_method`
+    code: Ruby::NoMethod

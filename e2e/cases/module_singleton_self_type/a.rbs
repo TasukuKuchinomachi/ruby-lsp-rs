@@ -1,0 +1,27 @@
+class Model
+  def self.find: (Integer) -> instance
+  def self.klass: () -> class
+end
+
+interface _Named
+  def name: () -> String
+end
+
+module ClassMethods : singleton(Model), _Named
+  def find_or_raise: (Integer) -> Model
+  alias fetch find
+end
+
+module Helpers : Model
+  def me: () -> void
+end
+
+class User < Model
+  def self.name: () -> String
+  extend ClassMethods
+end
+
+class Unnamed
+  extend ClassMethods
+end
+

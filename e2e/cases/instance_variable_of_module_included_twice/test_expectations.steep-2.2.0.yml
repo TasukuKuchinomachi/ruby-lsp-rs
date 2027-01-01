@@ -1,0 +1,13 @@
+---
+- file: a.rbs
+  diagnostics:
+  - range:
+      start:
+        line: 2
+        character: 2
+      end:
+        line: 2
+        character: 20
+    severity: ERROR
+    message: Duplicated instance variable name `@variable` in `::Mixin`
+    code: RBS::InstanceVariableDuplicationError

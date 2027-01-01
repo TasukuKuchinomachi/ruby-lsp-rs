@@ -1,0 +1,39 @@
+class Box[T < Numeric]
+end
+
+%a{deprecated} class Old
+end
+
+%a{deprecated} module OldMixin
+end
+
+class Members
+  def instance_method: () -> Box[String]
+  def self.singleton_method: () -> Box[String]
+  def self?.module_function: () -> Box[String]
+  attr_reader attribute: Box[String]
+  attr_reader self.singleton_attribute: Box[String]
+  @instance_variable: Box[String]
+  @@class_variable: Box[String]
+  self.@class_instance_variable: Box[String]
+end
+
+class Mixins
+  include OldMixin
+  extend OldMixin
+  prepend OldMixin
+end
+
+module SelfType : Old
+end
+
+class Old
+end
+
+class Alias = Old
+
+class Missing::Nested
+end
+
+interface Missing::_Nested
+end

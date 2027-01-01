@@ -1,0 +1,46 @@
+---
+- file: a.rbs
+  diagnostics:
+  - range:
+      start:
+        line: 4
+        character: 15
+      end:
+        line: 4
+        character: 29
+    severity: WARNING
+    message: Type `::Old` is deprecated
+    code: RBS::DeprecatedTypeName
+  - range:
+      start:
+        line: 7
+        character: 0
+      end:
+        line: 8
+        character: 3
+    severity: ERROR
+    message: 'Circular inheritance/mix-in is detected: ::Finders <: singleton(::Model)
+      <: singleton(::Base) <: ::Finders'
+    code: RBS::RecursiveAncestor
+  - range:
+      start:
+        line: 10
+        character: 0
+      end:
+        line: 12
+        character: 3
+    severity: ERROR
+    message: 'Circular inheritance/mix-in is detected: singleton(::Base) <: ::Finders
+      <: singleton(::Model) <: singleton(::Base)'
+    code: RBS::RecursiveAncestor
+  - range:
+      start:
+        line: 14
+        character: 0
+      end:
+        line: 15
+        character: 3
+    severity: ERROR
+    message: 'Circular inheritance/mix-in is detected: singleton(::Model) <: singleton(::Base)
+      <: ::Finders <: singleton(::Model)'
+    code: RBS::RecursiveAncestor

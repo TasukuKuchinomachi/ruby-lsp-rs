@@ -1,0 +1,12 @@
+class Foo
+  include _HasItems
+
+  attr_reader items: Array[Integer]
+end
+
+class Twice
+  def a: () -> void
+  def a: () -> String
+  def self.b: () -> void
+  attr_accessor self.b: Integer
+end

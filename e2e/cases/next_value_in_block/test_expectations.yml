@@ -1,0 +1,98 @@
+---
+- file: a.rb
+  diagnostics:
+  - range:
+      start:
+        line: 1
+        character: 43
+      end:
+        line: 1
+        character: 57
+    severity: ERROR
+    message: Type `::Array[(::String | ::Integer)]` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 3
+        character: 36
+      end:
+        line: 3
+        character: 50
+    severity: ERROR
+    message: Type `::Array[(nil | ::Integer)]` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 5
+        character: 25
+      end:
+        line: 5
+        character: 31
+    severity: ERROR
+    message: |-
+      Cannot break with a value of type `::Integer` because type `::String` is assumed
+        ::Integer <: ::String
+          ::Numeric <: ::String
+            ::Object <: ::String
+              ::BasicObject <: ::String
+    code: Ruby::BreakTypeMismatch
+  - range:
+      start:
+        line: 7
+        character: 25
+      end:
+        line: 7
+        character: 29
+    severity: ERROR
+    message: |-
+      Cannot break with a value of type `nil` because type `::String` is assumed
+        nil <: ::String
+    code: Ruby::BreakTypeMismatch
+  - range:
+      start:
+        line: 16
+        character: 7
+      end:
+        line: 16
+        character: 21
+    severity: ERROR
+    message: Type `::Array[(::String | ::Float)]` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 23
+        character: 9
+      end:
+        line: 23
+        character: 23
+    severity: ERROR
+    message: Type `^(::Integer) -> (::String | ::Symbol)` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 26
+        character: 17
+      end:
+        line: 26
+        character: 23
+    severity: ERROR
+    message: |-
+      Cannot break with a value of type `::Integer` because type `::String` is assumed
+        ::Integer <: ::String
+          ::Numeric <: ::String
+            ::Object <: ::String
+              ::BasicObject <: ::String
+    code: Ruby::BreakTypeMismatch
+  - range:
+      start:
+        line: 28
+        character: 9
+      end:
+        line: 32
+        character: 3
+    severity: ERROR
+    message: |-
+      Cannot allow block body have type `(::Integer | void)` because declared as type `::Integer`
+        (::Integer | void) <: ::Integer
+          void <: ::Integer
+    code: Ruby::BlockBodyTypeMismatch

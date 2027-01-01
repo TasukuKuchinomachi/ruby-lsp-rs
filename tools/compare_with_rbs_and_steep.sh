@@ -3,14 +3,16 @@ set -eu
 
 repository=$(cd "$(dirname "$0")/.." && pwd)
 ruby_command=${RUBY_COMMAND:-ruby}
-rbs_version=4.2.0
-steep_version=2.1.0
+rbs_version=4.4.1
+steep_version=2.2.1
+layers=all
 for argument in "$@"; do
   case $argument in
-    --steep-version=2.0.0|--steep-version=2.1.0) steep_version=${argument#*=} ;;
+    --steep-version=2.0.0|--steep-version=2.1.0|--steep-version=2.2.0|--steep-version=2.2.1) steep_version=${argument#*=} ;;
     --rbs-version=4.[1234].[0-9]|--rbs-version=4.[1234].[0-9][0-9]) rbs_version=${argument#*=} ;;
+    --layers=all|--layers=signatures) layers=${argument#*=} ;;
     *)
-      echo "Usage: tools/compare_with_rbs_and_steep.sh [--steep-version=2.0.0|2.1.0] [--rbs-version=4.1.x|4.2.x|4.3.x|4.4.x]" >&2
+      echo "Usage: tools/compare_with_rbs_and_steep.sh [--steep-version=2.0.0|2.1.0|2.2.0|2.2.1] [--rbs-version=4.1.x|4.2.x|4.3.x|4.4.x] [--layers=all|signatures]" >&2
       exit 2
       ;;
   esac
@@ -18,6 +20,10 @@ done
 case $steep_version/$rbs_version in
   2.1.0/4.1.*)
     echo "Steep 2.1.0 requires rbs 4.2 or later, not rbs $rbs_version" >&2
+    exit 2
+    ;;
+  2.2.*/4.[12].*)
+    echo "Steep $steep_version requires rbs 4.3 or later, not rbs $rbs_version" >&2
     exit 2
     ;;
 esac
@@ -34,10 +40,7 @@ package_of() {
 }
 
 steep_tag_commit() {
-  case $1 in
-    2.0.0) echo 652568f78160da8cffefc6f62ac1dd6fca3d36a7 ;;
-    2.1.0) echo 3b75b367c9ad3d07f8f053c0c1f28e4bab560f5d ;;
-  esac
+  awk -v version="$1" '$1 == version { print $2 }' "$repository/tools/steep_tag_commits.txt"
 }
 
 fetch_steep_smoke_tests() {
@@ -102,6 +105,11 @@ done
 
 compare "steep_shapes --implicitly-returns-nil (core + fixtures/shapes)" steep_shapes --implicitly-returns-nil "$repository/fixtures/shapes"
 compare "steep_subtyping (core + fixtures/subtyping)" steep_subtyping "$repository/fixtures/subtyping"
+if [ "$layers" = signatures ]; then
+  echo "compared the signatures with rbs $rbs_version (Steep $steep_version)"
+  rm -r "$output"
+  exit $status
+fi
 compare_parser_ast() {
   label=$1
   directory=$2

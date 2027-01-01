@@ -1,0 +1,9 @@
+target :test do
+  check "*.rb"
+  check "*.rb", inline: true
+  signature "*.rbs"
+
+  implicitly_returns_nil! true
+
+  configure_code_diagnostics(Steep::Diagnostic::Ruby.all_error)
+end

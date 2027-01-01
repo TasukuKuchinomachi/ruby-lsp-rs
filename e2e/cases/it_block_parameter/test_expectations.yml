@@ -14,15 +14,16 @@
   - range:
       start:
         line: 4
-        character: 21
+        character: 0
       end:
         line: 4
         character: 31
     severity: ERROR
     message: |-
-      Cannot allow block body have type `::Integer` because declared as type `::String`
-        ::Integer <: ::String
-          ::Numeric <: ::String
-            ::Object <: ::String
-              ::BasicObject <: ::String
-    code: Ruby::BlockBodyTypeMismatch
+      Cannot assign a value of type `::Array[::Integer]` to a variable of type `::Array[::String]`
+        ::Array[::Integer] <: ::Array[::String]
+          ::Integer <: ::String
+            ::Numeric <: ::String
+              ::Object <: ::String
+                ::BasicObject <: ::String
+    code: Ruby::IncompatibleAssignment

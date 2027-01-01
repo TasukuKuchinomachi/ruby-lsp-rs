@@ -22,8 +22,9 @@ Rust で書いた Ruby の language server です。[Shopify Ruby LSP](https://g
 | --- | --- |
 | 2.0.0 | 4.1.x から 4.4.x |
 | 2.1.0 | 4.2.x から 4.4.x |
+| 2.2.0、2.2.1 | 4.3.x、4.4.x |
 
-どの Steep に合わせるかは、対象プロジェクトの `Gemfile.lock` にある steep のバージョンで決まります。`Gemfile.lock` に steep が無いときは、gem のディレクトリにある最も新しい steep に、それも無いときは Steep 2.1.0 に合わせます。対応していないバージョンのときは警告を出して Steep 2.1.0 に合わせます。
+どの Steep に合わせるかは、対象プロジェクトの `Gemfile.lock` にある steep のバージョンで決まります。`Gemfile.lock` に steep が無いときは、gem のディレクトリにある最も新しい steep に、それも無いときは Steep 2.2.1 に合わせます。対応していないバージョンのときは警告を出して Steep 2.2.1 に合わせます。
 
 rbs は上の「必要なもの」の順で決めた gem に合わせます。rbs の結果はバージョンによって次のように異なり、それぞれの rbs gem と同じ結果を出します。
 
@@ -36,7 +37,24 @@ rbs 4.3 からの構文のうち、次の 2 つは実物と違います。
 - `ruby-rbs` 0.3.0 が rbs 4.0 の parser なので、書きかけの `singleton(…)` などの構文エラーは、位置やメッセージがずれます。`"\xAB"` のような大文字の 16 進のエスケープは読めません
 - Steep 2.0 と 2.1 は、self type に `singleton(C)` を書いた module の検査中に内部エラーを起こします。`ruby-type-check` は、Steep 2.2 と同じ方法で検査を続けます
 
-Steep 2.1.0 は rbs 4.2 以上を必要とするので、Steep 2.1.0 と rbs 4.1.x の組み合わせはエラーにします。CI で Steep・rbs の実物の gem と比べて確かめているのは、Steep 2.1.0 と rbs 4.2.0、Steep 2.0.0 と rbs 4.2.0、Steep 2.0.0 と rbs 4.1.3 の組み合わせです。
+Steep 2.1.0 は rbs 4.2 以上を、Steep 2.2.x は rbs 4.3 以上を必要とするので、それより古い rbs との組み合わせはエラーにします。CI では、次の組み合わせで同じ結果になることを確かめています。診断は、実物の Steep で保存した期待値と比べ、それ以外は実物の gem の出力と比べます。
+
+- Steep 2.2.1 と rbs 4.4.1
+- Steep 2.2.1 と rbs 4.3.0
+- Steep 2.2.0 と rbs 4.3.0
+- Steep 2.1.0 と rbs 4.2.0
+- Steep 2.0.0 と rbs 4.2.0
+- Steep 2.0.0 と rbs 4.1.3
+
+Steep 2.1.0 と rbs 4.3.0、4.4.1 の組み合わせは、RBS の読み込み、メソッドの一覧、部分型の判定だけを比べています。
+
+Steep 2.2 では診断が次のように変わります。
+
+- `break` の値が、ブロックを受け取るメソッド呼び出しとループの型に入ります。`Ruby::ImplicitBreakValueMismatch` は無くなりました。`Steepfile` に残っていると Steep は警告を出しますが、`ruby-type-check` は警告を出さずに無視します
+- `next` の値が、ブロックの型に入ります
+- キーの値を調べると、record の union を絞り込みます
+- `class << self` と `def object.method` の中の `instance` と `class` を、そのクラスの型として扱います
+- 解決できない型名と、重複したメソッド定義を、書かれているすべての場所で報告します
 
 `Steepfile` は Ruby を実行せずに読みます。決まった書き方（`target`、`check`、`signature`、`ignore`、`library`、`repo_path`、`collection_config`、`configure_code_diagnostics`、`group` など）以外の `Steepfile` は読めず、読み込みのエラーとしてログに出します。
 
@@ -122,6 +140,6 @@ ruby-type-check
 | `crates/ruby-file-glob` | Ruby の `File.fnmatch` と `Dir.glob` 相当 |
 | `e2e/` | `steep check` の期待値を持つ end-to-end のケース |
 | `fixtures/` | rbs gem・Steep と層ごとに比べるための入力 |
-| `tools/run_smoke_tests.sh` | Steep の smoke test と `e2e/cases` を走らせる（`--steep-version=2.0.0` / `2.1.0`、`--rbs-version=4.1.3` / `4.2.0`） |
+| `tools/run_smoke_tests.sh` | Steep の smoke test と `e2e/cases` を走らせる（`--steep-version=2.2.1` や `--rbs-version=4.4.1` で比べるバージョンを選ぶ） |
 | `tools/compare_with_rbs_and_steep.sh` | environment・ancestors・definitions・shapes・subtyping・parser・hover・completion・signature help・goto を rbs gem と Steep の出力と比べる（`--steep-version`、`--rbs-version` は `run_smoke_tests.sh` と同じ） |
 | `editors/vscode` | VS Code 拡張 |

@@ -1,0 +1,17 @@
+module Library
+  class Comment
+    def body: () -> String
+  end
+end
+
+module Parser
+  class Library
+  end
+
+  class Inherits < Library::Comment
+  end
+
+  module SelfType : Library::Comment
+    def read: () -> String
+  end
+end

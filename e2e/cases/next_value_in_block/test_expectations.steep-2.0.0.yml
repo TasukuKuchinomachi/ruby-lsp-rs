@@ -1,0 +1,121 @@
+---
+- file: a.rb
+  diagnostics:
+  - range:
+      start:
+        line: 1
+        character: 17
+      end:
+        line: 1
+        character: 28
+    severity: ERROR
+    message: |-
+      Cannot break with a value of type `::String` because type `T(1)` is assumed
+        ::String <: T(1)
+    code: Ruby::BreakTypeMismatch
+  - range:
+      start:
+        line: 1
+        character: 43
+      end:
+        line: 1
+        character: 57
+    severity: ERROR
+    message: Type `::Array[::Integer]` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 3
+        character: 17
+      end:
+        line: 3
+        character: 21
+    severity: ERROR
+    message: |-
+      Cannot break with a value of type `nil` because type `T(2)` is assumed
+        nil <: T(2)
+    code: Ruby::BreakTypeMismatch
+  - range:
+      start:
+        line: 3
+        character: 36
+      end:
+        line: 3
+        character: 50
+    severity: ERROR
+    message: Type `::Array[::Integer]` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 5
+        character: 25
+      end:
+        line: 5
+        character: 31
+    severity: ERROR
+    message: |-
+      Cannot break with a value of type `::Integer` because type `::String` is assumed
+        ::Integer <: ::String
+          ::Numeric <: ::String
+            ::Object <: ::String
+              ::BasicObject <: ::String
+    code: Ruby::BreakTypeMismatch
+  - range:
+      start:
+        line: 7
+        character: 25
+      end:
+        line: 7
+        character: 29
+    severity: ERROR
+    message: |-
+      Cannot break with a value of type `nil` because type `::String` is assumed
+        nil <: ::String
+    code: Ruby::BreakTypeMismatch
+  - range:
+      start:
+        line: 13
+        character: 2
+      end:
+        line: 13
+        character: 13
+    severity: ERROR
+    message: |-
+      Cannot break with a value of type `::String` because type `T(3)` is assumed
+        ::String <: T(3)
+    code: Ruby::BreakTypeMismatch
+  - range:
+      start:
+        line: 16
+        character: 7
+      end:
+        line: 16
+        character: 21
+    severity: ERROR
+    message: Type `::Array[::Float]` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 23
+        character: 9
+      end:
+        line: 23
+        character: 23
+    severity: ERROR
+    message: Type `^(::Integer) -> ::String` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 26
+        character: 17
+      end:
+        line: 26
+        character: 23
+    severity: ERROR
+    message: |-
+      Cannot break with a value of type `::Integer` because type `::String` is assumed
+        ::Integer <: ::String
+          ::Numeric <: ::String
+            ::Object <: ::String
+              ::BasicObject <: ::String
+    code: Ruby::BreakTypeMismatch

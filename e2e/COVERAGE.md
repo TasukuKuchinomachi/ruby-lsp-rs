@@ -1,17 +1,17 @@
-# Steep 2.1.0 の検査項目と end-to-end ケースの対応
+# Steep 2.2.1 の検査項目と end-to-end ケースの対応
 
-`ruby-type-check` が Steep 2.1.0 と同じ結果を出すことを、Steep の smoke test（`smoke/` 以下）と、このディレクトリの `cases/` 以下のケースの両方を `steep check` で走らせて確かめます。この文書は、Steep が検査する項目を Steep のソースから洗い出し、それぞれがどちらで確かめられているかをまとめたものです。
+`ruby-type-check` が Steep 2.2.1 と同じ結果を出すことを、Steep の smoke test（`smoke/` 以下）と、このディレクトリの `cases/` 以下のケースの両方を `steep check` で走らせて確かめます。この文書は、Steep が検査する項目を Steep のソースから洗い出し、それぞれがどちらで確かめられているかをまとめたものです。
 
 ## ケースの作り方と確かめ方
 
 - 各ケースは Steep の smoke test と同じ形をしています。`Steepfile`、Ruby のファイル、RBS のファイル、`test_expectations.yml` を 1 つのディレクトリに置きます。smoke test と同じく、RBS は基本的に `*.rbs` としてケースの直下に置きます。`Steepfile` の `check` や `signature` にディレクトリを渡すことを確かめるケース（`target_group` など）だけは `lib/` と `sig/` を使います。
-- `test_expectations.yml` は手で書かず、Ruby 3.4.11、steep 2.1.0、rbs 4.2.0 で、Steep の `bin/output_rebaseline.rb` と同じく各ケースのディレクトリで次を実行して作りました。
+- `test_expectations.yml` は手で書かず、steep 2.2.1、rbs 4.4.1 で、Steep の `bin/output_rebaseline.rb` と同じく各ケースのディレクトリで次を実行して作りました。
 
   ```sh
   mise exec ruby@3.4.11 -- steep check --save-expectations=test_expectations.yml
   ```
 
-- Steep 2.0.0 や rbs 4.1.x で診断が変わるケースだけ、その組み合わせの期待値を同じディレクトリ（Steep の smoke test は `e2e/steep-smoke/名前`）に置きます。`test_expectations.steep-2.0.0.yml` は Steep 2.0.0 と rbs 4.2.0、`test_expectations.steep-2.0.0.rbs-4.1.3.yml` は Steep 2.0.0 と rbs 4.1.3 の診断で、どちらも手で書かず、その組み合わせの gem を有効にした `steep check --save-expectations` で作りました。
+- ほかのバージョンの Steep や rbs で診断が変わるケースだけ、その組み合わせの期待値を同じディレクトリ（Steep の smoke test は `e2e/steep-smoke/名前`）に置きます。`test_expectations.steep-2.0.0.yml` は Steep 2.0.0 と rbs 4.2.0、`test_expectations.steep-2.1.0.yml` は Steep 2.1.0 と rbs 4.2.0、`test_expectations.steep-2.2.0.yml` は Steep 2.2.0 と rbs 4.3.0 の診断です。`test_expectations.steep-2.0.0.rbs-4.1.3.yml` のように rbs のバージョンも付いたものは、その組み合わせだけの診断です。どちらも手で書かず、その組み合わせの gem を有効にした `steep check --save-expectations` で作りました。
 
 - すべてのケースが、Steep の `bin/output_test.rb` と同じ次のコマンドで成功することを確かめています。
 
@@ -26,14 +26,14 @@
 
 - `steep check --save-expectations` と `--with-expectations` が対象にするファイルは、`check`（`inline: true` なし）と `signature` に一致するファイルだけです（`lib/steep/drivers/check.rb` の `print_typecheck_result`）。`check "...", inline: true` にだけ一致するファイルの診断は、期待値の保存でも比較でも無視されます。そのため inline RBS のケース（`inline_*`）の `Steepfile` では、同じファイルを `check "*.rb"` と `check "*.rb", inline: true` の両方に書いています。両方に一致するファイルは inline のファイルとして検査されます（`Project::Target#possible_source_file?`）。
 - rbs collection のケース（`rbs_collection_with_local_source`、`rbs_collection_with_custom_config_path`）は、ネットワークを使わないように `type: local` の source を使っています。`rbs_collection.lock.yaml` は `rbs collection install` で作ったものです。`steep check` は実行のたびに `.gem_rbs_collection/` に絶対パスの symlink を作るので、リポジトリの `.gitignore` で無視しています。
-- Steep 2.1.0 は、`__ENCODING__` を含むファイルで内部エラー（`Ruby::UnexpectedError`）を起こし、その診断を書き出すところで再び例外が起きて `steep check` が終わらなくなります。
-- `for a, b in ...` のように `for` に複数の変数を書くと、Steep 2.1.0 は内部エラー（`Ruby::UnexpectedError`）を出します。
+- Steep は、`__ENCODING__` を含むファイルで内部エラー（`Ruby::UnexpectedError`）を起こし、その診断を書き出すところで再び例外が起きます。Steep 2.1.0 は `steep check` が終わらなくなり、Steep 2.2.1 はそのファイルの診断を出さずに終わります。
+- `for a, b in ...` のように `for` に複数の変数を書くと、Steep 2.2.1 は内部エラー（`Ruby::UnexpectedError`）を出します。
 
 ## 表の見方
 
 | 表記 | 意味 |
 | --- | --- |
-| smoke `名前` | Steep 2.1.0 の `smoke/名前` で確かめられている |
+| smoke `名前` | Steep 2.2.1 の `smoke/名前` で確かめられている |
 | e2e `名前` | このディレクトリの `cases/名前` で確かめる |
 | 対象外 | `steep check` の結果では確かめられない。理由を添える |
 
@@ -47,13 +47,13 @@ smoke test で確かめられていても、smoke test が確かめていない�
 | `Ruby::ArgumentTypeMismatch` | smoke `diagnostics`、`enumerator`、`literal`、`yield` |
 | `Ruby::BlockBodyTypeMismatch` | smoke `diagnostics` |
 | `Ruby::BlockTypeMismatch` | smoke `block`、`diagnostics` |
-| `Ruby::BreakTypeMismatch` | smoke `block`、`diagnostics` |
+| `Ruby::BreakTypeMismatch` | smoke `block`、`diagnostics`（e2e `next_value_in_block` で、`next` の値の型が合わない場合を補強） |
 | `Ruby::ClassModuleMismatch` | e2e `class_module_mismatch` |
 | `Ruby::DeprecatedReference` | e2e `deprecated_reference`（クラス、メソッド、グローバル変数、定数） |
 | `Ruby::DifferentMethodParameterKind` | smoke `diagnostics` |
 | `Ruby::FallbackAny` | smoke `diagnostics`、`super`、`yield` |
 | `Ruby::FalseAssertion` | e2e `false_assertion` |
-| `Ruby::ImplicitBreakValueMismatch` | e2e `implicit_break_value_mismatch` |
+| `Ruby::ImplicitBreakValueMismatch` | e2e `implicit_break_value_mismatch`（Steep 2.1.0 まで。Steep 2.2 で無くなった） |
 | `Ruby::IncompatibleAnnotation` | smoke `diagnostics`、`type_case` |
 | `Ruby::IncompatibleArgumentForwarding` | e2e `incompatible_argument_forwarding` |
 | `Ruby::IncompatibleAssignment` | smoke `hello` ほか多数 |
@@ -101,8 +101,8 @@ smoke test で確かめられていても、smoke test が確かめていない�
 | `Ruby::UnresolvedOverloading` | smoke `alias`、`array`、`diagnostics` ほか |
 | `Ruby::UnsatisfiableConstraint` | smoke `enumerator`（`diagnostics-ruby-unsat` は Steep の smoke runner で失敗を許されている） |
 | `Ruby::UnsupportedSyntax` | smoke `diagnostics`（e2e `unsupported_syntax_variants`、`unsupported_syntax_children_unchecked`、`unsupported_syntax_in_default_configuration` で補強） |
-| `Ruby::ElseOnExhaustiveCase` | 対象外。非推奨（`lib/steep/diagnostic/deprecated/`）で、Steep 2.1.0 はこの診断を出さない |
-| `Ruby::UnknownConstantAssigned` | 対象外。非推奨で、Steep 2.1.0 はこの診断を出さない |
+| `Ruby::ElseOnExhaustiveCase` | 対象外。非推奨（`lib/steep/diagnostic/deprecated/`）で、Steep 2.2.1 はこの診断を出さない |
+| `Ruby::UnknownConstantAssigned` | 対象外。非推奨で、Steep 2.2.1 はこの診断を出さない |
 
 ## RBS の診断（`lib/steep/diagnostic/signature.rb`）
 
@@ -110,19 +110,19 @@ smoke test で確かめられていても、smoke test が確かめていない�
 | --- | --- |
 | `RBS::SyntaxError` | e2e `rbs_syntax_error`（RBS に構文エラーがあると Ruby のファイルが検査されないことも確かめる） |
 | `RBS::DuplicatedDeclaration` | smoke `diagnostics-rbs-duplicated` |
-| `RBS::UnknownTypeName` | smoke `diagnostics-rbs`、`unexpected` |
+| `RBS::UnknownTypeName` | smoke `diagnostics-rbs`、`unexpected`（e2e `unresolved_type_names` で、同じ namespace の別の型に隠れた型名を、`superclass_and_self_type_left_unresolved` で superclass と self type を、`root_type_name_defined_in_context` で `::` から始まる型名を補強） |
 | `RBS::InvalidTypeApplication` | smoke `diagnostics-rbs` |
-| `RBS::UnsatisfiableTypeApplication` | e2e `unsatisfiable_type_application`、`type_arguments_and_deprecation_of_ancestors`（superclass、include、extend、interface の include） |
+| `RBS::UnsatisfiableTypeApplication` | e2e `unsatisfiable_type_application`、`type_arguments_and_deprecation_of_ancestors`（superclass、include、extend、interface の include）、`type_arguments_and_deprecation_of_members`（メソッド、属性、変数） |
 | `RBS::InvalidMethodOverload` | smoke `diagnostics-rbs` |
 | `RBS::UnknownMethodAlias` | smoke `diagnostics-rbs` |
-| `RBS::DuplicatedMethodDefinition` | smoke `diagnostics-rbs` |
+| `RBS::DuplicatedMethodDefinition` | smoke `diagnostics-rbs`（e2e `duplicated_method_of_included_interface` で、include した interface のメソッドとの重複を補強） |
 | `RBS::RecursiveAlias` | smoke `diagnostics-rbs` |
-| `RBS::RecursiveAncestor` | smoke `diagnostics-rbs` |
+| `RBS::RecursiveAncestor` | smoke `diagnostics-rbs`（e2e `recursion_through_singleton_self_type` で、`singleton(C)` の self type を通る循環を補強） |
 | `RBS::SuperclassMismatch` | smoke `diagnostics-rbs`（e2e `renamed_type_parameters_in_superclass` で、型引数の名前を変えて開き直したときに rbs 4.1.x だけが出すことを補強） |
 | `RBS::GenericParameterMismatch` | smoke `diagnostics-rbs`（e2e `renamed_type_parameters_in_bounds` で、型引数の名前を変えて開き直したときに rbs 4.1.x だけが出すことを補強） |
 | `RBS::InvalidVarianceAnnotation` | smoke `diagnostics-rbs` |
 | `RBS::ModuleSelfTypeError` | e2e `module_self_type_error`、`inline_module_self_and_class_alias` |
-| `RBS::InstanceVariableDuplicationError` | smoke `diagnostics-rbs` |
+| `RBS::InstanceVariableDuplicationError` | smoke `diagnostics-rbs`、e2e `instance_variable_of_module_included_twice`（同じ module を 2 回 include する。rbs 4.4 では出ない） |
 | `RBS::ClassInstanceVariableDuplicationError` | smoke `diagnostics-rbs` |
 | `RBS::ClassVariableDuplicationError` | e2e `class_variable_duplication` |
 | `RBS::InstanceVariableTypeError` | e2e `instance_variable_type_error` |
@@ -134,7 +134,7 @@ smoke test で確かめられていても、smoke test が確かめていない�
 | `RBS::CyclicClassAliasDefinitionError` | e2e `cyclic_class_alias_definition` |
 | `RBS::TypeParamDefaultReferenceError` | e2e `type_parameter_default_reference_error` |
 | `RBS::UnsatisfiableGenericsDefaultType` | e2e `unsatisfiable_generics_default_type` |
-| `RBS::DeprecatedTypeName` | e2e `deprecated_type_name`、`type_arguments_and_deprecation_of_ancestors`（開き直したクラス、superclass、include） |
+| `RBS::DeprecatedTypeName` | e2e `deprecated_type_name`、`type_arguments_and_deprecation_of_ancestors`（開き直したクラス、superclass、include）、`type_arguments_and_deprecation_of_members`（extend、prepend、self type、クラスの別名）、`inline_class_alias_of_deprecated_class`、`inline_class_reopening_deprecated_class` |
 | `RBS::InlineDiagnostic` | e2e `inline_diagnostic`（未使用の注釈、トップレベルのメソッド定義、注釈の構文エラー） |
 | `RBS::UnexpectedError` | 対象外。Steep や rbs の不具合でだけ出る |
 | `RBS::VariableDuplicationError` | 対象外。`InstanceVariableDuplicationError` と `ClassInstanceVariableDuplicationError` の親クラスで、これ自体は出ない |
@@ -158,7 +158,7 @@ smoke test で確かめられていても、smoke test が確かめていない�
 | 1 行のメソッド定義（`def foo = 1`） | e2e `endless_method_definition` |
 | `return` | smoke `diagnostics` |
 | `break` | smoke `block`、`diagnostics` |
-| `next`（ブロックの中） | e2e `next_in_block` |
+| `next`（ブロックの中） | e2e `next_in_block`、`next_value_in_block` |
 | `retry` | e2e `retry_in_rescue` |
 | `procarg0`、`mlhs`（ブロック引数の分解） | smoke `hash`、`regression` |
 | `arg`、`optarg`、`restarg`、`kwarg`、`kwoptarg`、`kwrestarg`、`blockarg` の型 | e2e `method_parameter_types` |
@@ -174,7 +174,7 @@ smoke test で確かめられていても、smoke test が確かめていない�
 | `xstr`、`dsym`、ヒアドキュメント | e2e `interpolated_symbol_and_command_string` |
 | `%w`、`%i`、`?a`、文字列の連結 | e2e `string_formats` |
 | `__FILE__`、`__LINE__`、`__dir__`、`__method__` | e2e `source_location_keywords` |
-| `__ENCODING__` | 対象外。Steep 2.1.0 が内部エラーを起こし、`steep check` が終わらない |
+| `__ENCODING__` | 対象外。Steep が内部エラーを起こし、診断が出ない |
 | `regexp`、`regopt` | smoke `regexp` |
 | `nth_ref`、`back_ref`（`$1`、`$~` など） | e2e `regexp_named_captures_and_special_variables` |
 | `hash`、`kwargs` | smoke `hash` |
@@ -182,8 +182,8 @@ smoke test で確かめられていても、smoke test が確かめていない�
 | `array` | smoke `array` |
 | 配列リテラルの `splat` | e2e `array_literal_with_splat` |
 | メソッド呼び出しの `splat`、`kwsplat` | e2e `call_with_splat_and_keyword_splat` |
-| `class`、`module` | smoke `class`、`module` |
-| `sclass`（`class << self`） | e2e `singleton_class_definition` |
+| `class`、`module` | smoke `class`、`module`（e2e `module_self_type_with_default_argument` で、型引数の既定値を省いた self type を補強） |
+| `sclass`（`class << self`） | e2e `singleton_class_definition`、`instance_and_class_in_singleton_methods`、`instance_and_class_in_other_contexts` |
 | `self` | smoke `self` |
 | `const`、`cbase`、`casgn` | smoke `const` |
 | `yield` | smoke `yield` |
@@ -194,13 +194,13 @@ smoke test で確かめられていても、smoke test が確かめていない�
 | `case`（`when`） | smoke `case`、`type_case` |
 | `case_match`（`case`/`in` のパターンマッチ） | e2e `unsupported_syntax_variants`（`Ruby::UnsupportedSyntax` になる）、`unsupported_syntax_children_unchecked` |
 | `match_pattern`（`=>`）、`match_pattern_p`（`in`）、`forwarded_restarg`（`*` の転送） | e2e `unsupported_syntax_children_unchecked`（`Ruby::UnsupportedSyntax` になり、中の式は型検査されない）、`unsupported_syntax_in_default_configuration`（default の preset では何も表示されない） |
-| `forwarded_kwrestarg`（`**` の転送） | e2e `unsupported_syntax_children_unchecked`（hash の要素に書くと、Steep 2.1.0 は `type_hash` の `raise` で内部エラー（`Ruby::UnexpectedError`）を出す） |
+| `forwarded_kwrestarg`（`**` の転送） | e2e `unsupported_syntax_children_unchecked`（hash の要素に書くと、Steep 2.2.1 は `type_hash` の `raise` で内部エラー（`Ruby::UnexpectedError`）を出す） |
 | `rescue`、`resbody`、`ensure` | smoke `rescue`、`ensure` |
 | `rescue => e` の変数の型 | e2e `rescue_exception_variable` |
 | `begin`/`rescue`/`else`/`ensure` の値 | e2e `begin_end_and_ensure_values` |
 | `masgn`（多重代入） | smoke `regression`（`*` だけ）、e2e `multiple_assignment` |
 | `for` | e2e `for_loop` |
-| `for` に複数の変数を書く形 | e2e `unexpected_error_in_for_loop`（Steep 2.1.0 は内部エラー（`Ruby::UnexpectedError`）を出す） |
+| `for` に複数の変数を書く形 | e2e `unexpected_error_in_for_loop`（Steep 2.2.1 は内部エラー（`Ruby::UnexpectedError`）を出す） |
 | `while`、`until`、`while_post`、`until_post`、後置の `while`/`until` | e2e `while_and_until_loops` |
 | `loop` と `break` の値 | e2e `loop_with_break_value` |
 | `defined?` | e2e `defined_keyword` |
@@ -230,7 +230,10 @@ smoke test で確かめられていても、smoke test が確かめていない�
 | `Module#<`、`Module#<=` による絞り込み | e2e `narrowing_with_module_comparison` |
 | `&&`、`\|\|`、`and`、`or` による絞り込み | smoke `and`（e2e `narrowing_with_and_or` で補強） |
 | `return`、`raise` の後の絞り込み | e2e `narrowing_after_early_return` |
-| `%a{pure}` のメソッド、`Array#[]`、`Hash#[]` の結果の絞り込み | e2e `narrowing_with_pure_method_calls` |
+| `%a{pure}` のメソッド、`Array#[]`、`Hash#[]` の結果の絞り込み | e2e `narrowing_with_pure_method_calls`、`narrowed_receiver_of_pure_method` |
+| キーの値による record の union の絞り込み | e2e `record_union_narrowing` |
+| `break` の値を含むメソッド呼び出しとループの型 | smoke `block`（e2e `break_value_in_block_call`、`break_value_of_loops`、`jump_values_in_nested_nodes`、`hints_of_jump_values` で補強） |
+| ブロックの本体を型検査した後の型引数の解決 | e2e `block_call_solved_after_block_body` |
 | 条件の中の代入による絞り込み | smoke `hash` |
 | `block_given?` による絞り込み | smoke `block_given`、`module` |
 | `while` の条件による絞り込み | e2e `while_and_until_loops` |
@@ -253,7 +256,7 @@ smoke test で確かめられていても、smoke test が確かめていない�
 | `untyped`、`top` | e2e `untyped_and_top_types` |
 | 型エイリアス、ジェネリックな型エイリアス | smoke `alias`、`regression` |
 | rbs gem が名前を解決できず相対名のまま残した型エイリアス（展開するときに `::` から探す） | e2e `relative_type_alias_name_left_unresolved` |
-| module の self type（`module A : _Each`） | smoke `module`（e2e `renamed_type_parameters_in_module_self_types` で、型引数の名前を変えて開き直した module の self type が rbs 4.1.x と 4.2.x で異なることを補強） |
+| module の self type（`module A : _Each`、`module A : singleton(C)`） | smoke `module`、`module-singleton-self`（e2e `module_singleton_self_type` で `singleton(C)` と interface の併用を補強し、e2e `renamed_type_parameters_in_module_self_types` で、型引数の名前を変えて開き直した module の self type が rbs 4.1.x と 4.2.x で異なることを補強） |
 | 既存クラスへのメソッド追加、`...` による overload の追加、`prepend` | smoke `extension`、`regression` |
 | `%a{implicitly-returns-nil}` と `implicitly_returns_nil!` の有無 | e2e `implicitly_returns_nil_annotation` |
 | `%a{deprecated}` | e2e `deprecated_reference`、`deprecated_type_name` |
@@ -284,7 +287,7 @@ smoke test で確かめられていても、smoke test が確かめていない�
 | inline RBS: `attr_*` の `#:`、`# @rbs @ivar` | e2e `inline_attributes_and_instance_variables` |
 | inline RBS: 定数、`include` | e2e `inline_constants_and_mixins` |
 | inline RBS: superclass の型引数（`#[String]`） | e2e `inline_generic_superclass` |
-| inline RBS: `module-self`、`#: class-alias` | e2e `inline_module_self_and_class_alias` |
+| inline RBS: `module-self`、`#: class-alias` | e2e `inline_module_self_and_class_alias`（e2e `inline_class_alias_of_unknown_class` で、alias の元の class が無いときの診断の位置を補強） |
 | inline RBS: `# @rbs skip` | e2e `inline_skip_annotation` |
 
 ## Steepfile の設定
@@ -314,7 +317,9 @@ smoke test で確かめられていても、smoke test が確かめていない�
 | `disable_collection` | e2e `rbs_collection_with_local_source` |
 | `collection_config` | e2e `rbs_collection_with_custom_config_path` |
 | `stdlib_path` | 対象外。core と stdlib の場所を環境ごとの絶対パスで指定する設定で、ケースに固定できない |
-| git の source を使う rbs collection | 対象外。取得にネットワークが必要。読み込みの仕組みは local の source のケースで確かめる |
+| git の source を使う rbs collection | e2e `rbs_collection_with_git_source` |
+| library として読み込む signature | e2e `signature_loaded_as_library`、`signature_loaded_as_library_of_its_target` |
+| 型引数の名前を変えて開き直したときの上限と既定値 | e2e `renamed_type_parameter_as_bound`、`renamed_type_parameter_as_default` |
 
 ## `steep check` では確かめられないもの
 
@@ -333,13 +338,13 @@ smoke test で確かめられていても、smoke test が確かめていない�
 
 | 区分 | 項目数 | smoke | e2e（このディレクトリで新たに確かめる） | 対象外 |
 | --- | --- | --- | --- | --- |
-| Ruby の診断 | 60 | 35 | 22 | 3 |
+| Ruby の診断 | 60 | 35 | 23 | 2 |
 | RBS の診断 | 30 | 17 | 11 | 2 |
-| Ruby の構文 | 73 | 31 | 40 | 2 |
-| 型の推論と絞り込み | 33 | 18 | 15 | 0 |
+| Ruby の構文 | 75 | 31 | 43 | 1 |
+| 型の推論と絞り込み | 37 | 19 | 18 | 0 |
 | 注釈 | 24 | 9 | 15 | 0 |
-| Steepfile の設定 | 24 | 6 | 16 | 2 |
+| Steepfile の設定 | 26 | 6 | 19 | 1 |
 | `steep check` では確かめられないもの | 8 | 0 | 0 | 8 |
-| 合計 | 252 | 116 | 119 | 17 |
+| 合計 | 260 | 117 | 129 | 14 |
 
-`cases/` には 112 のケースがあります。1 つのケースが複数の項目を確かめることがあるので、ケースの数と e2e の項目数は一致しません。
+`cases/` には 163 のケースがあります。1 つのケースが複数の項目を確かめることがあるので、ケースの数と e2e の項目数は一致しません。

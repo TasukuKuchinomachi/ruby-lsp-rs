@@ -1,0 +1,6 @@
+class Copied
+  def copy: () -> instance
+end
+class Copier
+  def copy_object: () -> void
+end

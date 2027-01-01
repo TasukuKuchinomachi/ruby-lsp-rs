@@ -1,0 +1,5 @@
+class Mapper
+  def strings: () { (Integer) -> String } -> void
+
+  def optional: () { (Integer) -> String? } -> void
+end

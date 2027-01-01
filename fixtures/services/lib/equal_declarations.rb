@@ -19,3 +19,9 @@ EqualWithVariables
 # @type var variables: EqualWithVariables
 variables = nil #: untyped
 variables
+
+WithSuperClassOnce
+
+# @type var with_super_class: WithSuperClassOnce
+with_super_class = nil #: untyped
+with_super_class

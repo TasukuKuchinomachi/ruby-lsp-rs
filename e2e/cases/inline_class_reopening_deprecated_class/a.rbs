@@ -1,0 +1,5 @@
+%a{deprecated} class Old
+end
+
+%a{deprecated} module OldMixin
+end

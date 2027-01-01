@@ -21,9 +21,10 @@ const STRICT_ARGUMENTS_FILE_NAME: &str = "strict_arguments";
 
 const UNEXPECTED_ERROR_CODE: &str = "Ruby::UnexpectedError";
 
-const DEFAULT_RBS_RELEASE: &str = "4.2.0";
+const DEFAULT_RBS_RELEASE: &str = "4.4.1";
 
 const RBS_GEM_DIRECTORY_PLACEHOLDER: &str = "<rbs gem directory>";
+const TEST_DIRECTORY_PLACEHOLDER: &str = "<test directory>";
 
 struct AllowedFailure {
     name: &'static str,
@@ -52,19 +53,21 @@ directory, as `rake test:output` of Steep does. A test passes when the checker e
 or when the saved diagnostics differ from the expectations only in the lines after the
 first of the messages of Ruby::UnexpectedError, which are the backtrace of the Ruby exception.
 
-The tests are of the Steep VERSION (2.1.0 without --steep-version), checked with the rbs gem
-of VERSION (4.2.0 without --rbs-version). A test uses the first of these files it has, in its
+The tests are of the Steep VERSION (2.2.1 without --steep-version), checked with the rbs gem
+of VERSION (4.4.1 without --rbs-version). A test uses the first of these files it has, in its
 directory for e2e/cases and e2e/strict, and in e2e/steep-smoke/NAME for the smoke tests of
 Steep (strict_expectations instead of test_expectations for the runs with --strict):
     test_expectations.steep-STEEP.rbs-RBS.yml   the diagnostics of Steep STEEP with rbs RBS
-    test_expectations.steep-STEEP.yml           the diagnostics of Steep STEEP with rbs 4.2.0
-    test_expectations.yml
+    test_expectations.steep-STEEP.yml           the diagnostics of Steep STEEP with rbs 4.2.0 for
+                                                Steep 2.0.0 and 2.1.0, and rbs 4.3.0 for 2.2.0
+    test_expectations.yml                       the diagnostics of Steep 2.2.1 with rbs 4.4.1
 The versioned files are there only where the diagnostics differ from the next file: the
-diagnostics of Steep 2.0.0 differ from those of Steep 2.1.0, the smoke tests of Steep 2.0.0
-expect the rbs gem Steep 2.0.0 was released with, and rbs 4.1.x builds some definitions
-differently from rbs 4.2.0.
+diagnostics of the older versions of Steep differ from those of Steep 2.2.1, the smoke tests
+of Steep 2.0.0 expect the rbs gem Steep 2.0.0 was released with, and the versions of rbs build
+some definitions differently from each other.
 
-`<rbs gem directory>` in expectations stands for the directory of the rbs gem the checker
+`<test directory>` in expectations stands for the directory of the test, and
+`<rbs gem directory>` for the directory of the rbs gem the checker
 loads, which Steep writes in the messages of diagnostics about the core signatures.
 
 Tests come from three roots:
@@ -80,12 +83,12 @@ Options:
                          Run target/<profile>/ruby-type-check (default)
     --checker=steep      Run Steep VERSION with the rbs gem of VERSION through `ruby` in PATH
     --steep-version=VERSION
-                         Compare with Steep VERSION, 2.0.0 or 2.1.0 (default); ruby-type-check runs
-                         with --steep-version=VERSION
+                         Compare with Steep VERSION, 2.0.0, 2.1.0, 2.2.0 or 2.2.1 (default);
+                         ruby-type-check runs with --steep-version=VERSION
     --rbs-version=VERSION
                          Compare with Steep using the rbs gem of VERSION, a release of 4.1.x to
-                         4.4.x (4.2.0 by default); ruby-type-check runs with --rbs-version=VERSION.
-                         Steep 2.1.0 requires rbs 4.2 or later
+                         4.4.x (4.4.1 by default); ruby-type-check runs with --rbs-version=VERSION.
+                         Steep 2.1.0 requires rbs 4.2 or later, and Steep 2.2.x rbs 4.3 or later
     TEST                 Run only the tests named TEST, as `steep/hello`, `e2e/NAME`, `strict/NAME` or `hello`
 ";
 
@@ -499,11 +502,7 @@ fn run_test_case(checker: &Checker, test_case: &TestCase) -> TestResult {
         test_case.expectations_file_name(checker.steep_version, &checker.rbs_release);
     let expectations_path = test_case.directory.join(&expectations_file_name);
     if !expectations_path.is_file() {
-        println!(
-            "SKIP {} (no {expectations_file_name})",
-            test_case.display_name()
-        );
-        return TestResult::Skipped;
+        return report_failure(test_case, &format!("    no {expectations_file_name}\n"));
     }
     let (expected, expectations_argument, temporary_path) = match prepare_expectations(
         checker,
@@ -544,15 +543,23 @@ fn prepare_expectations(
 ) -> Result<(Expectations, String, Option<PathBuf>), String> {
     let content = fs::read_to_string(expectations_path)
         .map_err(|error| format!("cannot read {}: {error}", expectations_path.display()))?;
-    if !content.contains(RBS_GEM_DIRECTORY_PLACEHOLDER) {
+    let has_placeholder = [RBS_GEM_DIRECTORY_PLACEHOLDER, TEST_DIRECTORY_PLACEHOLDER]
+        .iter()
+        .any(|placeholder| content.contains(placeholder));
+    if !has_placeholder {
         let expected = Expectations::load(&content)
             .map_err(|error| format!("cannot parse {}: {error}", expectations_path.display()))?;
         return Ok((expected, expectations_file_name.to_string(), None));
     }
-    let content = content.replace(
-        RBS_GEM_DIRECTORY_PLACEHOLDER,
-        &checker.rbs_gem_directory()?.display().to_string(),
-    );
+    let content = content
+        .replace(
+            RBS_GEM_DIRECTORY_PLACEHOLDER,
+            &checker.rbs_gem_directory()?.display().to_string(),
+        )
+        .replace(
+            TEST_DIRECTORY_PLACEHOLDER,
+            &test_case.directory.display().to_string(),
+        );
     let expected = Expectations::load(&content)
         .map_err(|error| format!("cannot parse {}: {error}", expectations_path.display()))?;
     let temporary_path = env::temp_dir().join(format!(

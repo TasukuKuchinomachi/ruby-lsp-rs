@@ -279,7 +279,7 @@ fn test_rbs_method_with_optional_keywords() {
     let test = TestCase::new();
     let entry = find(&test, "step", "Numeric");
     let signatures = entry.signatures();
-    assert_eq!(4, signatures.len());
+    assert_eq!(6, signatures.len());
 
     assert_eq!(
         vec!["limit", "step", "<anonymous block>"],

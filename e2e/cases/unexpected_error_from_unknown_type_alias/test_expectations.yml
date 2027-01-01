@@ -3,28 +3,14 @@
   diagnostics:
   - range:
       start:
-        line: 1
-        character: 0
+        line: 19
+        character: 10
       end:
-        line: 13
-        character: 3
+        line: 19
+        character: 13
     severity: ERROR
-    message: |
-      UnexpectedError: a.rbs:2:20...2:35: Could not find Missing::member(RBS::NoTypeFoundError)
-        (36 more backtrace)
-    code: Ruby::UnexpectedError
-  - range:
-      start:
-        line: 15
-        character: 7
-      end:
-        line: 15
-        character: 15
-    severity: ERROR
-    message: |
-      UnexpectedError: a.rbs:2:20...2:35: Could not find Missing::member(RBS::NoTypeFoundError)
-        (54 more backtrace)
-    code: Ruby::UnexpectedError
+    message: Type `::String` does not have method `bar`
+    code: Ruby::NoMethod
 - file: a.rbs
   diagnostics:
   - range:
@@ -34,6 +20,16 @@
       end:
         line: 2
         character: 35
+    severity: ERROR
+    message: Cannot find type `Missing::member`
+    code: RBS::UnknownTypeName
+  - range:
+      start:
+        line: 4
+        character: 15
+      end:
+        line: 4
+        character: 30
     severity: ERROR
     message: Cannot find type `Missing::member`
     code: RBS::UnknownTypeName

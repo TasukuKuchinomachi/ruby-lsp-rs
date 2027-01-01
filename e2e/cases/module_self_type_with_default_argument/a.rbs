@@ -1,0 +1,17 @@
+class Box[T = String]
+  def value: () -> T
+end
+
+module OfBox : Box
+  def read: () -> String
+end
+
+interface _Pair[A, B = Integer]
+  def first: () -> A
+
+  def second: () -> B
+end
+
+module OfPair : _Pair[Symbol]
+  def read_second: () -> Integer
+end

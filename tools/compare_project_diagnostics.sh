@@ -3,15 +3,14 @@ set -eu
 
 repository=$(cd "$(dirname "$0")/.." && pwd)
 helpers="$repository/tools/compare_project_diagnostics"
-steep_version=2.1.0
-rbs_version=4.2.0
+steep_version=2.2.1
 
 usage() {
   cat <<USAGE
-Usage: tools/compare_project_diagnostics.sh [--steep-version=VERSION] [--project-directory=DIRECTORY] [--ruby-type-check-steepfile=STEEPFILE] [--name=NAME] [--diagnostics=PRESET]
+Usage: tools/compare_project_diagnostics.sh [--steep-version=VERSION] [--rbs-version=VERSION] [--project-directory=DIRECTORY] [--ruby-type-check-steepfile=STEEPFILE] [--name=NAME] [--diagnostics=PRESET]
 
-Type check a project with the real Steep VERSION (2.0.0 or 2.1.0, default $steep_version) with
-rbs $rbs_version and with \`ruby-type-check check --steep-version=VERSION\`, and compare the diagnostics.
+Type check a project with the real Steep VERSION (2.0.0, 2.1.0, 2.2.0 or 2.2.1, default
+$steep_version) with rbs of VERSION (4.4.1 for Steep 2.2.x and 4.2.0 for the others by default) and with \`ruby-type-check check --steep-version=VERSION\`, and compare the diagnostics.
 Without --project-directory, Steep's own repository at the tag of VERSION is fetched and compared.
 With --diagnostics, every target and group of both Steepfiles uses the preset PRESET of
 Steep::Diagnostic::Ruby (all_error, strict, default, lenient or silent).
@@ -20,13 +19,15 @@ target/compare-project-diagnostics/NAME/diagnostics-PRESET/ with --diagnostics.
 USAGE
 }
 
+rbs_version=
 project_directory=
 ruby_type_check_steepfile=
 name=
 diagnostics=
 for argument in "$@"; do
   case $argument in
-    --steep-version=2.0.0|--steep-version=2.1.0) steep_version=${argument#*=} ;;
+    --steep-version=2.0.0|--steep-version=2.1.0|--steep-version=2.2.0|--steep-version=2.2.1) steep_version=${argument#*=} ;;
+    --rbs-version=*) rbs_version=${argument#*=} ;;
     --project-directory=*) project_directory=${argument#*=} ;;
     --ruby-type-check-steepfile=*) ruby_type_check_steepfile=${argument#*=} ;;
     --name=*) name=${argument#*=} ;;
@@ -43,10 +44,13 @@ for argument in "$@"; do
 done
 
 steep_tag=v$steep_version
-case $steep_version in
-  2.0.0) steep_tag_commit=652568f78160da8cffefc6f62ac1dd6fca3d36a7 ;;
-  2.1.0) steep_tag_commit=3b75b367c9ad3d07f8f053c0c1f28e4bab560f5d ;;
-esac
+steep_tag_commit=$(awk -v version="$steep_version" '$1 == version { print $2 }' "$repository/tools/steep_tag_commits.txt")
+if [ -z "$rbs_version" ]; then
+  case $steep_version in
+    2.2.*) rbs_version=4.4.1 ;;
+    *) rbs_version=4.2.0 ;;
+  esac
+fi
 activate_gems="gem \"rbs\", \"$rbs_version\"; gem \"steep\", \"$steep_version\""
 
 work_root="$repository/target/compare-project-diagnostics"

@@ -1,0 +1,13 @@
+class Timer
+  def measure: [T] (String) { () -> T } -> T
+
+  def wrap: [T] () { () -> T } -> Array[T]
+
+  def bounded: [T < Numeric] () { () -> T } -> T
+
+  def pair: [T] (T) { (T) -> T } -> T
+
+  def tuple: () -> [Integer, String]
+
+  def record: () -> { id: Integer, name: String? }
+end

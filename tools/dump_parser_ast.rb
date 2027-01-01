@@ -1,5 +1,5 @@
 steep_version_argument = ARGV.find { |argument| argument.start_with?("--steep-version=") }
-steep_version = steep_version_argument ? ARGV.delete(steep_version_argument).delete_prefix("--steep-version=") : "2.1.0"
+steep_version = steep_version_argument ? ARGV.delete(steep_version_argument).delete_prefix("--steep-version=") : "2.2.1"
 gem "steep", steep_version
 require "steep"
 

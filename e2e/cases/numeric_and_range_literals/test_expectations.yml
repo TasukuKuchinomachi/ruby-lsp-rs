@@ -79,7 +79,7 @@
         line: 9
         character: 20
     severity: ERROR
-    message: Type `::Range[(nil | ::Integer)]` does not have method `no_such_method`
+    message: Type `::Range[(::Integer | nil)]` does not have method `no_such_method`
     code: Ruby::NoMethod
   - range:
       start:

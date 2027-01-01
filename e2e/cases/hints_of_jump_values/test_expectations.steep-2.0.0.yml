@@ -1,0 +1,125 @@
+---
+- file: a.rb
+  diagnostics:
+  - range:
+      start:
+        line: 8
+        character: 2
+      end:
+        line: 8
+        character: 10
+    severity: ERROR
+    message: Cannot jump from here
+    code: Ruby::UnexpectedJump
+  - range:
+      start:
+        line: 8
+        character: 8
+      end:
+        line: 8
+        character: 10
+    severity: ERROR
+    message: Empty array doesn't have type annotation
+    code: Ruby::UnannotatedEmptyCollection
+  - range:
+      start:
+        line: 12
+        character: 26
+      end:
+        line: 12
+        character: 34
+    severity: ERROR
+    message: |-
+      Cannot break with a value of type `::Array[untyped]` because type `::String` is assumed
+        ::Array[untyped] <: ::String
+          ::Object <: ::String
+            ::BasicObject <: ::String
+    code: Ruby::BreakTypeMismatch
+  - range:
+      start:
+        line: 14
+        character: 22
+      end:
+        line: 14
+        character: 29
+    severity: ERROR
+    message: |-
+      Cannot break with a value of type `T(1)` because type `::Array[T(1)]` is assumed
+        T(1) <: ::Array[T(1)]
+    code: Ruby::BreakTypeMismatch
+  - range:
+      start:
+        line: 14
+        character: 49
+      end:
+        line: 14
+        character: 63
+    severity: ERROR
+    message: Type `::Array[::Integer]` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 16
+        character: 15
+      end:
+        line: 16
+        character: 49
+    severity: ERROR
+    message: |-
+      Cannot allow block body have type `::Integer` because declared as type `::String`
+        ::Integer <: ::String
+          ::Numeric <: ::String
+            ::Object <: ::String
+              ::BasicObject <: ::String
+    code: Ruby::BlockBodyTypeMismatch
+  - range:
+      start:
+        line: 16
+        character: 17
+      end:
+        line: 16
+        character: 30
+    severity: ERROR
+    message: |-
+      Cannot break with a value of type `::Symbol` because type `::Integer` is assumed
+        ::Symbol <: ::Integer
+          ::Object <: ::Integer
+            ::BasicObject <: ::Integer
+    code: Ruby::BreakTypeMismatch
+  - range:
+      start:
+        line: 16
+        character: 50
+      end:
+        line: 16
+        character: 64
+    severity: ERROR
+    message: Type `::Integer` does not have method `no_such_method`
+    code: Ruby::NoMethod
+  - range:
+      start:
+        line: 20
+        character: 2
+      end:
+        line: 20
+        character: 7
+    severity: ERROR
+    message: |-
+      Breaking without a value may result an error because a value of type `::String` is expected
+        nil <: ::String
+    code: Ruby::ImplicitBreakValueMismatch
+  - range:
+      start:
+        line: 24
+        character: 36
+      end:
+        line: 24
+        character: 47
+    severity: ERROR
+    message: |-
+      Cannot allow block body have type `::String` because declared as type `(::Integer | nil)`
+        ::String <: (::Integer | nil)
+          ::String <: ::Integer
+            ::Object <: ::Integer
+              ::BasicObject <: ::Integer
+    code: Ruby::BlockBodyTypeMismatch
